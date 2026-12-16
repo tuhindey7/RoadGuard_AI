@@ -1,5 +1,6 @@
 """Exercise postprocessing with known outputs and smoke-test both shipped graphs."""
 
+import json
 from unittest.mock import Mock
 
 import cv2
@@ -68,7 +69,8 @@ def test_onnx_sample(name, size):
     assert detector.imgsz == size
     frame = cv2.imread("assets/test_images/dangerous-potholes-in-the-asphalt-rural-road-road-damage.webp")
     assert frame is not None
-    boxes = detector.predict(frame, conf=0.20, horizon_zoom=True)
+    boxes = detector.predict(frame, class_thresholds={0: 0.30, 1: 0.20, 2: 0.45}, horizon_zoom=True)
+    print(f"sample-{name}=" + json.dumps(boxes))
     assert any(d["class_name"] == "Pothole" for d in boxes)
     h, w = frame.shape[:2]
     for d in boxes:

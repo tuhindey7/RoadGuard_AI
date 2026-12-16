@@ -289,7 +289,7 @@ def main():
 
         with st.expander("Lane ROI Geometry"):
             use_roi = st.toggle("Enable Driving-Lane ROI", value=True)
-            show_ignored = st.toggle("Show Out-of-Lane (Gray)", value=True)
+            show_ignored = st.toggle("Show Out-of-Lane (Gray)", value=False)
             top_w = st.slider("Horizon Width", 0.10, 0.60, 0.28, 0.02)
             bot_w = st.slider("Bumper Width", 0.40, 1.00, 0.86, 0.02)
             horizon = st.slider("Horizon Height", 0.30, 0.75, 0.54, 0.02)

@@ -95,7 +95,7 @@ def main():
 
             assessments, poly = roi_engine.assess_detections(dets, w, h, use_roi=True)
             hud_label = f"{det.backend} + SAHI"
-            annotated, alert = draw_hud(frame, assessments, poly, fps, hud_label, show_roi=True, show_ignored=True)
+            annotated, alert = draw_hud(frame, assessments, poly, 0, hud_label, show_roi=True, show_ignored=False)
             results_hud[tag] = annotated
 
             potholes = [d for d in dets if d["class_name"] == "Pothole"]

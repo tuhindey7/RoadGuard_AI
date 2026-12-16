@@ -19,7 +19,7 @@ class RoadHazardDetector:
         self.input_name = inp.name
         in_h = inp.shape[2] if len(inp.shape) >= 4 else 640
         self.imgsz = int(in_h) if isinstance(in_h, int) else int(imgsz or 640)
-        hw = {"CUDAExecutionProvider": "ONNX-CUDA", "DmlExecutionProvider": "ONNX-GTX1650"}.get(self.provider, "ONNX-CPU")
+        hw = {"CUDAExecutionProvider": "ONNX-CUDA", "DmlExecutionProvider": "ONNX-DirectML"}.get(self.provider, "ONNX-CPU")
         self.backend = f"{hw} ({self.imgsz}px)"
 
     def _create_session(self, prefer_gpu: bool) -> Tuple[ort.InferenceSession, str]:
@@ -60,8 +60,14 @@ class RoadHazardDetector:
         boxes_xywh, scores = preds[:, :4], preds[:, 4:]
         cids = np.argmax(scores, axis=1)
         confs = scores[np.arange(len(scores)), cids]
-        thr = np.array([class_thresholds.get(int(c), conf) for c in cids], dtype=np.float32) if class_thresholds else conf
-        keep = confs >= thr
+        if class_thresholds:
+            thresholds = np.array(
+                [class_thresholds.get(i, conf) for i in range(scores.shape[1])],
+                dtype=np.float32,
+            )
+            keep = confs >= thresholds[cids]
+        else:
+            keep = confs >= conf
         if classes is not None:
             keep &= np.isin(cids, classes)
         if not np.any(keep):
@@ -93,15 +99,17 @@ class RoadHazardDetector:
             return []
         xyxy, confs, cids = np.concatenate(ab), np.concatenate(ac), np.concatenate(aid)
         dets: List[Dict] = []
-        min_thr = float(min(class_thresholds.values())) if class_thresholds else float(conf)
+        # Confidence was filtered per class before merging tiles. A second
+        # cutoff here would drop classes using a lower global threshold.
         for cid in np.unique(cids):
             idx = np.where(cids == cid)[0]
             cboxes = [[float(xyxy[i, 0]), float(xyxy[i, 1]), float(xyxy[i, 2] - xyxy[i, 0]), float(xyxy[i, 3] - xyxy[i, 1])] for i in idx]
             cscores = [float(confs[i]) for i in idx]
-            kept = cv2.dnn.NMSBoxes(cboxes, cscores, min_thr, float(iou))
+            kept = cv2.dnn.NMSBoxes(cboxes, cscores, 0.0, float(iou))
             if len(kept) > 0:
                 for k in np.array(kept).flatten():
                     oi = idx[int(k)]
                     dets.append({"class_id": int(cid), "class_name": self.names.get(int(cid), str(cid)), "confidence": float(confs[oi]), "bbox": (int(xyxy[oi, 0]), int(xyxy[oi, 1]), int(xyxy[oi, 2]), int(xyxy[oi, 3]))})
         dets.sort(key=lambda d: d["confidence"], reverse=True)
         return dets
+

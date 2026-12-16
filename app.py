@@ -80,7 +80,7 @@ def render_image_mode(detector, roi_engine, conf, iou, selected_ids, class_thres
     c1.metric("In-Lane Hazards", sum(1 for a in assessments if a.in_lane))
     c2.metric("Out-of-Lane Ignored", sum(1 for a in assessments if not a.in_lane))
     c3.metric("Driver Alert Status", alert)
-    c4.metric("Inference Speed", f"{fps:.1f} FPS", f"{ms:.1f} ms")
+    c4.metric("Detection + scoring", f"{fps:.1f} FPS", f"{ms:.1f} ms")
 
     st.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), use_container_width=True)
     ok, enc = cv2.imencode(".jpg", annotated)
@@ -100,48 +100,56 @@ def render_video_mode(detector, roi_engine, conf, iou, selected_ids, class_thres
     if not st.button("▶️ Start Dashcam Scan", type="primary"):
         return
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=Path(uploaded.name).suffix) as tmp_in:
-        tmp_in.write(uploaded.read())
-        in_path = tmp_in.name
-    out_path = str(Path(tempfile.gettempdir()) / f"roadguard_out_{int(time.time())}.mp4")
+    with tempfile.TemporaryDirectory(prefix="roadguard-") as folder:
+        source = Path(folder) / ("input" + Path(uploaded.name).suffix)
+        source.write_bytes(uploaded.getbuffer())
+        in_path = str(source)
+        out_path = str(Path(folder) / "annotated.mp4")
+        cap = cv2.VideoCapture(in_path)
+        fps_in = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+        writer = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*"mp4v"), fps_in / max(1, frame_skip), (w, h))
+        slot, prog, logs, idx = st.empty(), st.progress(0.0), [], 0
 
-    cap = cv2.VideoCapture(in_path)
-    fps_in = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-    writer = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*"mp4v"), fps_in / max(1, frame_skip), (w, h))
-    slot, prog, logs, idx = st.empty(), st.progress(0.0), [], 0
+        elapsed = 0.0
+        try:
+            if not cap.isOpened() or not writer.isOpened():
+                st.error("Could not open the input video or output codec. Try a different MP4 file.")
+                return
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                if idx % frame_skip == 0:
+                    t0 = time.perf_counter()
+                    dets = detector.predict(frame, conf=conf, iou=iou, classes=selected_ids, class_thresholds=class_thresholds, horizon_zoom=use_sahi)
+                    assessments, poly = roi_engine.assess_detections(dets, w, h, use_roi=use_roi)
+                    duration = max(1e-6, time.perf_counter() - t0)
+                    elapsed += duration
+                    cfps = 1.0 / duration
+                    hud_backend = f"{detector.backend} + SAHI" if use_sahi else detector.backend
+                    ann, alert = draw_hud(frame, assessments, poly, cfps, hud_backend, show_roi=use_roi, show_ignored=show_ignored)
+                    writer.write(ann)
+                    slot.image(cv2.cvtColor(ann, cv2.COLOR_BGR2RGB), use_container_width=True)
+                    in_l = [a for a in assessments if a.in_lane]
+                    logs.append({"frame": idx, "time_sec": round(idx / fps_in, 2), "Pothole": sum(a.class_name == "Pothole" for a in in_l), "Speed-breaker": sum(a.class_name == "Speed-breaker" for a in in_l), "Unpaved Road": sum(a.class_name == "Unpaved Road" for a in in_l), "Ignored": sum(not a.in_lane for a in assessments), "alert": alert, "fps": round(cfps, 1)})
+                idx += 1
+                prog.progress(min(1.0, idx / total))
+        finally:
+            cap.release()
+            writer.release()
 
-    try:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            if idx % frame_skip == 0:
-                t0 = time.perf_counter()
-                dets = detector.predict(frame, conf=conf, iou=iou, classes=selected_ids, class_thresholds=class_thresholds, horizon_zoom=use_sahi)
-                assessments, poly = roi_engine.assess_detections(dets, w, h, use_roi=use_roi)
-                cfps = 1.0 / max(1e-6, time.perf_counter() - t0)
-                hud_backend = f"{detector.backend} + SAHI" if use_sahi else detector.backend
-                ann, alert = draw_hud(frame, assessments, poly, cfps, hud_backend, show_roi=use_roi, show_ignored=show_ignored)
-                writer.write(ann)
-                slot.image(cv2.cvtColor(ann, cv2.COLOR_BGR2RGB), use_container_width=True)
-                in_l = [a for a in assessments if a.in_lane]
-                logs.append({"frame": idx, "time_sec": round(idx / fps_in, 2), "Pothole": sum(a.class_name == "Pothole" for a in in_l), "Speed-breaker": sum(a.class_name == "Speed-breaker" for a in in_l), "Unpaved Road": sum(a.class_name == "Unpaved Road" for a in in_l), "Ignored": sum(not a.in_lane for a in assessments), "alert": alert, "fps": round(cfps, 1)})
-            idx += 1
-            prog.progress(min(1.0, idx / total))
-    finally:
-        cap.release()
-        writer.release()
-
-    if logs:
-        df = pd.DataFrame(logs)
-        st.success(f"Processed {len(logs)} frames (avg {df['fps'].mean():.1f} FPS).")
-        st.plotly_chart(px.area(df, x="time_sec", y=["Pothole", "Speed-breaker", "Unpaved Road"], title="In-Lane Hazards Over Time"), use_container_width=True)
-        d1, d2 = st.columns(2)
-        with open(out_path, "rb") as f:
-            d1.download_button("⬇️ Download Annotated Video (.mp4)", f.read(), "roadguard_demo.mp4", "video/mp4")
-        d2.download_button("⬇️ Download Telemetry (.csv)", df.to_csv(index=False), "roadguard_telemetry.csv", "text/csv")
+        if logs:
+            df = pd.DataFrame(logs)
+            st.success(f"Processed {len(logs)} frames ({len(logs) / elapsed:.1f} FPS for detection and scoring).")
+            st.plotly_chart(px.area(df, x="time_sec", y=["Pothole", "Speed-breaker", "Unpaved Road"], title="In-Lane Hazards Over Time"), use_container_width=True)
+            d1, d2 = st.columns(2)
+            with open(out_path, "rb") as f:
+                d1.download_button("⬇️ Download Annotated Video (.mp4)", f.read(), "roadguard_demo.mp4", "video/mp4")
+            d2.download_button("⬇️ Download Telemetry (.csv)", df.to_csv(index=False), "roadguard_telemetry.csv", "text/csv")
+        else:
+            st.warning("No frames could be decoded.")
 
 
 def render_webcam_mode(detector, roi_engine, conf, iou, selected_ids, class_thresholds, use_sahi, use_roi, show_ignored):
@@ -169,22 +177,23 @@ def render_webcam_mode(detector, roi_engine, conf, iou, selected_ids, class_thre
 
 
 def render_metrics_tab(active_backend: str):
-    st.subheader("Model Evolution: v1 (Edge Baseline) vs. v2 (Multi-Domain Production)")
+    st.subheader("Model evaluation")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("v2 Merged Test mAP@50", "83.1%", "401 imgs / 725 potholes")
-    m2.metric("Real-World Stress Test", "1 → 20", "78.8% peak pothole conf")
+    m2.metric("v2 pothole recall", "56.1%", "78.1% precision", delta_color="off")
     m3.metric("v2 GTX 1650 Speed (720p)", "29.5 FPS", "6.4× vs CPU (4.6 FPS)")
     m4.metric("Active Backend", active_backend.split(" ")[0], active_backend)
 
-    st.markdown("### 1. Side-by-Side Visual Proof (Model v1 vs. Model v2)")
+    st.markdown("### 1. One road scene, two models")
     collages = sorted(Path("assets").glob("compare_*.jpg"))
     for cp in collages:
-        st.image(str(cp), caption="Left: Model v1 (YOLO11n 640px) — 1 pothole (35.4%) | Right: Model v2 (YOLO11s 768px) — 20 potholes (78.8% peak, 6 in-lane) in 108.7 ms on GTX 1650.", use_container_width=True)
+        st.image(str(cp), caption="Left: v1. Right: v2. Only in-lane predictions are shown. The scene has no reference count for measuring recall.", use_container_width=True)
 
-    st.markdown("### 2. Head-to-Head Accuracy & Hardware Latency (720p)")
+    st.markdown("### 2. Reported test results and 720p prediction throughput")
+    st.caption("Each model used a different test set. FPS measures prediction on a fixed frame, excluding dashboard rendering. Tiled mode adds two crops.")
     comp_df = pd.DataFrame([
-        {"Model": "v1 (YOLO11n 640px)", "Dataset": "1 dataset (4,462 imgs)", "Size": "10.2 MB", "Unseen Test mAP@50": "86.7% (Indian-only)", "CPU (Std / +SAHI)": "17.5 / 6.3 FPS", "GTX 1650 (Std / +SAHI)": "30.4 / 15.6 FPS"},
-        {"Model": "v2 (YOLO11s 768px)", "Dataset": "3 merged (7,969 imgs)", "Size": "36.2 MB", "Unseen Test mAP@50": "83.1% Merged | 80.8% Indian", "CPU (Std / +SAHI)": "4.6 / 1.6 FPS", "GTX 1650 (Std / +SAHI)": "29.5 / 10.1 FPS"},
+        {"Model": "v1 (YOLO11n 640px)", "Dataset": "1 dataset (4,462 imgs)", "Size": "10.2 MB", "Unseen Test mAP@50": "86.7% (Indian-only)", "CPU (single / tiled)": "17.5 / 6.3 FPS", "GTX 1650 (single / tiled)": "30.4 / 15.6 FPS"},
+        {"Model": "v2 (YOLO11s 768px)", "Dataset": "3 merged (7,969 imgs)", "Size": "36.2 MB", "Unseen Test mAP@50": "83.1% Merged | 80.8% Indian", "CPU (single / tiled)": "4.6 / 1.6 FPS", "GTX 1650 (single / tiled)": "29.5 / 10.1 FPS"},
     ])
     st.dataframe(comp_df, use_container_width=True, hide_index=True)
 
@@ -209,12 +218,16 @@ def render_metrics_tab(active_backend: str):
         st.markdown("**Model v1 — Unseen Indian-Only Test (224 imgs, 1 Domain)**")
         st.dataframe(v1_df, use_container_width=True, hide_index=True)
 
-    fig = go.Figure(data=[
-        go.Bar(name="v1 mAP@50 (1-Domain)", x=["Speed-breaker", "Pothole", "Unpaved Road", "Overall"], y=[97.8, 71.7, 90.6, 86.7]),
-        go.Bar(name="v2 mAP@50 (3-Domain)", x=["Speed-breaker", "Pothole", "Unpaved Road", "Overall"], y=[93.4, 69.1, 86.9, 83.1]),
-        go.Bar(name="v2 mAP@50-95 (3-Domain)", x=["Speed-breaker", "Pothole", "Unpaved Road", "Overall"], y=[53.3, 40.6, 58.3, 50.7]),
-    ])
-    fig.update_layout(barmode="group", title="Per-Class Accuracy Comparison (%)", yaxis_title="Score (%)", height=350)
+    st.markdown("#### Where does v2 miss hazards?")
+    st.write("Potholes account for 725 of 881 annotations, yet have the lowest recall. "
+             "The overall mAP gives each class equal weight.")
+    fig = go.Figure()
+    for label, column in [("Precision", "P (%)"), ("Recall", "R (%)")]:
+        values = v2_df[column].iloc[:3]
+        fig.add_bar(name=label, x=v2_df["Class"].iloc[:3], y=values,
+                    text=values, texttemplate="%{text:.1f}%", textposition="auto")
+    fig.update_layout(barmode="group", title="v2 on the merged test set",
+                      yaxis_title="Score (%)", yaxis_range=[0, 100], height=380)
     st.plotly_chart(fig, use_container_width=True)
 
     st.markdown("### 4. Training & Validation Curves")
@@ -234,7 +247,7 @@ def render_metrics_tab(active_backend: str):
 def render_architecture_tab():
     st.subheader("End-to-End ADAS Computer Vision Architecture")
     st.markdown("""
-    1. **Multi-Domain Data Pipeline (v2):** Merged **Indian Roads**, **Wet/Dry Potholes**, and **RDD2022 India D40** (**7,969 images**, **13,983 pothole boxes** — 6.6× more pothole data) with leak-free `80/15/5` splits.
+    1. **Multi-Domain Data Pipeline (v2):** Merged **Indian Roads**, **Wet/Dry Potholes**, and **RDD2022 India D40** (**7,969 images**, **13,983 pothole boxes** — 6.6× more pothole data) with reported `80/15/5` splits.
     2. **PyTorch-Free ONNX Engine (`src/detector.py`):** Runs `10.2 MB` (v1) and `36.2 MB` (v2) ONNX graphs with automatic **CUDA / DirectML (GTX 1650) → CPU** hardware routing, auto resolution detection (`640/768px`), and class-aware NMS.
     3. **Horizon-Zoom Tiling (Mini-SAHI):** Scans two overlapping mid-road horizon crops alongside the full frame to detect distant small potholes.
     4. **Ground-Contact Lane ROI & Severity (`src/roi_severity.py`):** Tests each hazard's road-contact point `(cx, y2)` inside a tunable trapezoidal driving corridor and scores risk from bumper proximity (`60%`), apparent area (`40%`), and class weights.
@@ -242,8 +255,8 @@ def render_architecture_tab():
 
 
 def main():
-    st.title("🛣️ RoadGuard AI — Indian Road Hazard Detection & ADAS")
-    st.caption("Real-time Pothole, Unmarked Speed-Breaker & Unpaved Road Detection | ONNX Runtime (GTX 1650 / CPU) + SAHI + Lane ROI")
+    st.title("RoadGuard AI · Indian road hazard detection")
+    st.caption("Explore potholes, speed-breakers and unpaved roads. Research demo only. Do not use for driving decisions.")
 
     models = discover_models()
     if not models:
@@ -258,15 +271,17 @@ def main():
         st.caption(f"⚡ Active Backend: **{detector.backend}**")
 
         mode = st.radio("Input Mode", ["Image Analysis", "Dashcam Video", "Live Webcam"])
-        use_sahi = st.toggle("Horizon-Zoom (Far Pothole Boost)", value=(mode == "Image Analysis"))
-        conf = st.slider("Global Confidence", 0.10, 0.80, 0.25, 0.05)
+        use_sahi = st.toggle("Horizon zoom (two extra crops)", value=(mode == "Image Analysis"))
+        overrides = st.toggle("Use per-class thresholds", value=True)
+        conf = st.slider("Global confidence", 0.10, 0.80, 0.25, 0.05, disabled=overrides)
         iou = st.slider("NMS IoU", 0.20, 0.80, 0.45, 0.05)
 
-        with st.expander("Per-Class Threshold Overrides"):
+        class_thresholds = None
+        if overrides:
             p_conf = st.slider("Pothole", 0.10, 0.80, 0.20, 0.05)
             s_conf = st.slider("Speed-breaker", 0.10, 0.80, 0.30, 0.05)
             u_conf = st.slider("Unpaved Road", 0.10, 0.80, 0.45, 0.05)
-        class_thresholds = {0: s_conf, 1: p_conf, 2: u_conf}
+            class_thresholds = {0: s_conf, 1: p_conf, 2: u_conf}
 
         sel_names = st.multiselect("Active Hazard Classes", list(CLASS_NAMES.values()), default=list(CLASS_NAMES.values()))
         name_to_id = {v: k for k, v in CLASS_NAMES.items()}
@@ -274,7 +289,7 @@ def main():
 
         with st.expander("Lane ROI Geometry"):
             use_roi = st.toggle("Enable Driving-Lane ROI", value=True)
-            show_ignored = st.toggle("Show Out-of-Lane (Gray)", value=True)
+            show_ignored = st.toggle("Show Out-of-Lane (Gray)", value=False)
             top_w = st.slider("Horizon Width", 0.10, 0.60, 0.28, 0.02)
             bot_w = st.slider("Bumper Width", 0.40, 1.00, 0.86, 0.02)
             horizon = st.slider("Horizon Height", 0.30, 0.75, 0.54, 0.02)
@@ -299,3 +314,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

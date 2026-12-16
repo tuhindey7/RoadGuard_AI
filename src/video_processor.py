@@ -37,20 +37,17 @@ def draw_hud(
     if high_hazards:
         top = max(high_hazards, key=lambda x: x.risk_score)
         alert_level = "HIGH"
-        alert_text = f"DANGER: {top.class_name.upper()} AHEAD - SLOW DOWN"
+        alert_text = f"HIGH  /  {top.class_name.upper()}"
         roi_color = (40, 40, 255)
-        banner_bg = (30, 30, 185)
     elif med_hazards:
         top = max(med_hazards, key=lambda x: x.risk_score)
         alert_level = "MEDIUM"
-        alert_text = f"CAUTION: {top.class_name.upper()} IN LANE"
+        alert_text = f"MEDIUM  /  {top.class_name.upper()}"
         roi_color = (0, 165, 255)
-        banner_bg = (20, 110, 200)
     else:
-        alert_level = "CLEAR"
-        alert_text = "ROADGUARD AI | LANE CLEAR"
+        alert_level = "LOW" if in_lane else "NONE"
+        alert_text = "LOW SEVERITY" if in_lane else "NO IN-LANE DETECTIONS"
         roi_color = (60, 210, 100)
-        banner_bg = (24, 30, 38)
 
     # 1. Semi-transparent Lane ROI trapezoid
     if show_roi:
@@ -59,47 +56,48 @@ def draw_hud(
         cv2.addWeighted(overlay, 0.14, annotated, 0.86, 0, annotated)
         cv2.polylines(annotated, [roi_poly], isClosed=True, color=roi_color, thickness=2)
 
-    # 2. Hazard bounding boxes & severity labels
+    # Draw boxes first. Keep crowded labels from hiding higher-priority ones.
     for a in assessments:
-        if not a.in_lane and not show_ignored:
-            continue
+        if a.in_lane or show_ignored:
+            x1, y1, x2, y2 = a.bbox
+            cv2.rectangle(annotated, (x1, y1), (x2, y2),
+                          SEVERITY_COLORS[a.severity], 2 if a.in_lane else 1)
 
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    ink = (35, 26, 17)
+    banner_h = 50
+    occupied = []
+    for a in sorted(in_lane, key=lambda item: item.risk_score, reverse=True):
         x1, y1, x2, y2 = a.bbox
-        color = SEVERITY_COLORS[a.severity]
-        thickness = 3 if a.severity == "HIGH" else (2 if a.in_lane else 1)
-        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, thickness)
+        tag = f"{a.class_name} {a.confidence:.0%}"
+        width = cv2.getTextSize(tag, font, 0.46, 1)[0][0] + 14
+        left = max(0, min(w - width, (x1 + x2 - width) // 2))
+        right = left + width
+        for top in (y1 - 23, y2 + 2):
+            bottom = top + 21
+            if top <= banner_h or bottom >= h or right > w:
+                continue
+            if any(left < r and right > l and top < b and bottom > t
+                   for l, t, r, b in occupied):
+                continue
+            occupied.append((left, top, right, bottom))
+            cv2.rectangle(annotated, (left, top), (right, bottom), ink, -1)
+            cv2.rectangle(annotated, (left, top), (left + 3, bottom),
+                          SEVERITY_COLORS[a.severity], -1)
+            cv2.putText(annotated, tag, (left + 8, top + 15), font, 0.46,
+                        (255, 255, 255), 1, cv2.LINE_AA)
+            break
 
-        tag = (
-            f"{a.class_name} {a.confidence:.0%} [{a.severity}]"
-            if a.in_lane
-            else f"{a.class_name} (Out of Lane)"
-        )
-        (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 2)
-        ty1 = max(th + 8, y1)
-        cv2.rectangle(annotated, (x1, ty1 - th - 8), (x1 + tw + 8, ty1), color, -1)
-        txt_color = (255, 255, 255) if a.severity != "LOW" else (20, 20, 20)
-        cv2.putText(
-            annotated, tag, (x1 + 4, ty1 - 5),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.52, txt_color, 2, cv2.LINE_AA
-        )
-
-    # 3. Top ADAS HUD Banner
-    banner_h = 46
-    hud_overlay = annotated.copy()
-    cv2.rectangle(hud_overlay, (0, 0), (w, banner_h), banner_bg, -1)
-    cv2.addWeighted(hud_overlay, 0.82, annotated, 0.18, 0, annotated)
-
-    cv2.putText(
-        annotated, alert_text, (16, 30),
-        cv2.FONT_HERSHEY_SIMPLEX, 0.68, (255, 255, 255), 2, cv2.LINE_AA
-    )
-
-    stats = f"{backend} | {fps:.1f} FPS | In-Lane: {len(in_lane)}"
-    (sw, _), _ = cv2.getTextSize(stats, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 2)
-    cv2.putText(
-        annotated, stats, (w - sw - 16, 30),
-        cv2.FONT_HERSHEY_SIMPLEX, 0.52, (230, 230, 230), 2, cv2.LINE_AA
-    )
+    # Separate status from telemetry on narrow frames.
+    cv2.rectangle(annotated, (0, 0), (w, banner_h), ink, -1)
+    cv2.rectangle(annotated, (0, 0), (5, banner_h), roi_color, -1)
+    speed = f"  |  {fps:.1f} FPS" if fps > 0 else ""
+    stats = f"{backend}{speed}  |  In lane: {len(in_lane)}"
+    for label, baseline, scale, weight in [(alert_text, 21, 0.56, 2), (stats, 41, 0.43, 1)]:
+        width = cv2.getTextSize(label, font, scale, weight)[0][0]
+        scale *= min(1.0, max(1, w - 28) / width)
+        cv2.putText(annotated, label, (14, baseline), font, scale,
+                    (250, 245, 240), weight, cv2.LINE_AA)
 
     return annotated, alert_level
 
@@ -234,3 +232,4 @@ if __name__ == "__main__":
     else:
         res = process_video(args.source, args.output, args.model, args.conf, use_roi=not args.no_roi, display=args.show)
         print(f"Done! {res['frames_processed']} frames @ {res['avg_fps']} avg FPS -> {res['output_path']}")
+

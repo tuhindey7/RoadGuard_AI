@@ -55,7 +55,7 @@ def main():
     roi_engine = LaneROISeverityEngine()
 
     # 1. Quick 720p CPU speed comparison (single-pass vs SAHI)
-    print("=== 1. CPU SPEED BENCHMARK (720p Frame, 10 runs) ===")
+    print("=== 1. PREDICTION SPEED (720p, 10 standard / 5 tiled runs) ===")
     dummy = np.random.randint(0, 255, (720, 1280, 3), dtype=np.uint8)
     for tag, det in [("v1 (YOLO11n 640px)", v1), ("v2 (YOLO11s 768px)", v2)]:
         run_predict(det, dummy, use_sahi=False)  # warmup
@@ -67,7 +67,7 @@ def main():
         for _ in range(5):
             run_predict(det, dummy, use_sahi=True)
         ms_sahi = ((time.perf_counter() - t1) / 5) * 1000
-        print(f"  {tag:20s} | Standard: {ms_std:6.1f} ms ({1000/ms_std:4.1f} FPS) | +SAHI: {ms_sahi:6.1f} ms ({1000/ms_sahi:4.1f} FPS)")
+        print(f"  {tag:20s} | {det.provider} | Standard: {ms_std:6.1f} ms ({1000/ms_std:4.1f} FPS) | +SAHI: {ms_sahi:6.1f} ms ({1000/ms_sahi:4.1f} FPS)")
 
     # 2. Image comparison
     exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -95,7 +95,7 @@ def main():
 
             assessments, poly = roi_engine.assess_detections(dets, w, h, use_roi=True)
             hud_label = f"{det.backend} + SAHI"
-            annotated, alert = draw_hud(frame, assessments, poly, fps, hud_label, show_roi=True, show_ignored=True)
+            annotated, alert = draw_hud(frame, assessments, poly, 0, hud_label, show_roi=True, show_ignored=False)
             results_hud[tag] = annotated
 
             potholes = [d for d in dets if d["class_name"] == "Pothole"]
@@ -121,3 +121,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

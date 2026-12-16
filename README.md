@@ -1,57 +1,65 @@
-﻿# 🛣️ RoadGuard AI — Real-Time Indian Road Hazard Detection & ADAS
+# RoadGuard AI
 
-An end-to-end computer vision driver-assistance system built for Indian road and monsoon driving conditions. **RoadGuard AI** detects **Potholes**, **Unmarked Speed-breakers**, and **Unpaved Roads**, filters out off-lane hazards with a **Ground-Contact Trapezoidal Lane ROI**, scores severity (`LOW / MEDIUM / HIGH`), and renders a real-time ADAS HUD via **ONNX Runtime** (PyTorch-free, with automatic **CUDA / DirectML GTX 1650** acceleration locally and **CPU** fallback on cloud).
+[![Inference tests](https://github.com/tuhindey7/RoadGuard_AI/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/tuhindey7/RoadGuard_AI/actions/workflows/tests.yml)
 
+**[Try the Streamlit demo](https://roadguard-adas.streamlit.app/) · [Model card](docs/model-card.md) · [Benchmark code](benchmark.py) · [Tests](tests/)**
 
+RoadGuard AI detects potholes, speed-breakers and unpaved roads in dashcam footage. It combines a fine-tuned YOLO11 detector with a configurable lane region to highlight hazards in the vehicle’s projected path. The app exports annotated video and frame-level CSV data.
 
-![RoadGuard AI HUD Demo](assets/demo_hud.jpg)
+| v2 detection quality | v2 prediction speed | Main limitation |
+| --- | --- | --- |
+| **83.1% mAP@50** on 401 test images | **29.5 FPS** on a GTX 1650 with DirectML, single pass | **56.1% pothole recall** on the merged test set |
 
----
+These are reported results from separate evaluation and timing runs. The [model card](docs/model-card.md) explains the test split, hardware and measurement limits.
 
-## 🔍 Iteration: Closing the Monsoon Domain Gap (Model v1 → Model v2)
+![RoadGuard v2 showing in-lane pothole predictions on a sample road](assets/demo_hud.jpg)
 
-While **Model v1** (`YOLO11n 640px`, single dataset) reached `86.7%` mAP@50 on dry single-dataset validation, real-world testing exposed severe blind spots on multi-pothole and wet roads. **Model v2** merged **3 datasets (7,969 images, 13,983 pothole boxes — 6.6× more pothole data)** across Indian Roads, Wet/Dry Potholes, and RDD2022 India, scaled to **YOLO11s @ 768×768**, and added **Horizon-Zoom Tiling (Mini-SAHI)** + **per-class thresholds**.
+*Select **Try Sample Road Photo** in the demo. Toggle **Horizon zoom** to see how extra crops affect the predictions. This research prototype is unsuitable for driving decisions.*
 
-![Model v1 vs Model v2 Comparison](assets/compare_dangerous-potholes-in-the-as.jpg)
+## Why a second model?
 
----
+The first model missed many visible potholes in crowded road scenes. For v2, I expanded the dataset from 4,462 to 7,969 images across three sources, switched from YOLO11n at 640 px to YOLO11s at 768 px and added optional overlapping crops for small objects.
 
-## 📊 Verified Benchmarks (Accuracy & Hardware Latency)
+![v1 and v2 predictions on the same road, with identical threshold settings](assets/compare_dangerous-potholes-in-the-as.jpg)
 
-### Model v1 vs. Model v2 Summary (720p Dashcam Frame)
+On this image, v1 produced **1 pothole prediction** and v2 produced **20**, including **6 inside the lane region**. The preview shows only in-lane boxes. The image has no reference count. More predictions can include false positives, and the experiment changed several variables at once.
 
-| Metric | Model v1 (Edge Baseline) | Model v2 (Multi-Domain Production) |
-| :--- | :---: | :---: |
-| **Architecture & Resolution** | YOLO11n (2.6M) @ `640×640` | **YOLO11s (9.4M) @ `768×768`** |
-| **Training Data** | Indian Roads (4,462 imgs) | **3 Merged Datasets (7,969 imgs)** |
-| **ONNX Size** | 10.2 MB | 36.2 MB |
-| **Unseen Test mAP@50** | 86.7% *(Indian-only, 224 imgs)* | **83.1% Merged** *(401 imgs)* / 80.8% Indian |
-| **Stress Test (Potholes Caught)** | 1 *(35.4% peak conf)* | **20 *(78.8% peak conf, 6 in-lane)*** |
-| **Laptop CPU (Std / +SAHI)** | **17.5 FPS** / 6.3 FPS | 4.6 FPS / 1.6 FPS |
-| **GTX 1650 DirectML (Std / +SAHI)** | **30.4 FPS** / 15.6 FPS | **29.5 FPS** / **10.1 FPS** *(6.4× speedup)* |
+The cost of extra crops is measurable. On the GTX 1650, v2 dropped from **29.5 to 10.1 FPS** with zoom enabled. The dashboard defaults to zoom for still images and a single pass for video.
 
-### Model v2 — Unseen Merged Test Set (401 Images, 881 Instances)
+## How it works
 
-| Class | Test Instances | Precision | Recall | mAP@50 | mAP@50-95 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Speed-breaker** | 70 | 88.8% | 90.8% | **93.4%** | 53.3% |
-| **Unpaved Road** | 86 | 86.4% | 75.6% | **86.9%** | 58.3% |
-| **Pothole** | 725 | 78.1% | 56.1% | **69.1%** | 40.6% |
-| **Overall (All 3)** | **881** | **84.4%** | **74.2%** | **83.1%** | **50.7%** |
+1. [Detection](src/detector.py) letterboxes each frame, runs ONNX Runtime and maps boxes back to the source resolution. Zoom adds two overlapping crops. Per-class non-maximum suppression merges duplicate predictions.
+2. [Lane filtering and severity](src/roi_severity.py) tests each box’s bottom center against a trapezoid. A heuristic combines image position, apparent size and class weight.
+3. [Rendering](src/video_processor.py) prioritizes high-scoring labels. The [Streamlit app](app.py) supports photos, dashcam clips and a local webcam.
 
----
+## Run locally
 
-## 🚀 Run Locally
+Python 3.12 is tested on Linux. Both ONNX models and a sample image ship with the repository.
 
 ```bash
 git clone https://github.com/tuhindey7/RoadGuard_AI.git
-cd roadguard-ai
+cd RoadGuard_AI
 python -m venv .venv
-# Windows: .\.venv\Scripts\Activate.ps1 | Mac/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-# Optional - Windows GPU acceleration (DirectML / GTX 1650):
-# pip uninstall -y onnxruntime && pip install onnxruntime-directml
-streamlit run app.py
 ```
 
+Activate the environment with `.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on Linux and macOS.
 
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+The default installation uses CPU inference. For optional Windows acceleration, replace the runtime inside the virtual environment with `python -m pip uninstall -y onnxruntime` followed by `python -m pip install onnxruntime-directml`. Check the active provider in the sidebar.
+
+## Verify the pipeline
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+python benchmark.py --cpu --runs 50
+python benchmark.py --cpu --zoom --runs 50
+```
+
+GitHub Actions checks both model exports against the sample photo, threshold overrides, tiled coordinates, lane scoring, the dashboard and video exports. The benchmark prints JSON with the model hash, runtime provider, mean, median and p95 latency. [See how to compare runs](docs/model-card.md#latency-protocol).
+
+Built by [Tuhin Dey](https://github.com/tuhindey7) with Python, YOLO11, ONNX Runtime, OpenCV, Streamlit and Plotly.

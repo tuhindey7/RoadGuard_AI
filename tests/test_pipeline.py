@@ -77,3 +77,16 @@ def test_onnx_sample(name, size):
         x1, y1, x2, y2 = d["bbox"]
         assert 0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h
         assert 0.20 <= d["confidence"] <= 1
+
+
+@pytest.mark.parametrize("boxes,level", [([], "NONE"), ([(490, 500, 510, 540)], "LOW")])
+def test_overlay_does_not_claim_lane_is_clear(boxes, level):
+    from src.video_processor import draw_hud
+
+    detections = [dict(class_id=1, class_name="Pothole", confidence=0.8, bbox=b)
+                  for b in boxes]
+    hazards, polygon = LaneROISeverityEngine().assess_detections(detections, 1000, 1000)
+    frame = np.zeros((1000, 1000, 3), np.uint8)
+    rendered, status = draw_hud(frame, hazards, polygon, 0, "CPU")
+    assert status == level
+    assert rendered.any() and not frame.any()

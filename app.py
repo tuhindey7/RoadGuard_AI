@@ -187,7 +187,7 @@ def render_metrics_tab(active_backend: str):
     st.markdown("### 1. One road scene, two models")
     collages = sorted(Path("assets").glob("compare_*.jpg"))
     for cp in collages:
-        st.image(str(cp), caption="Left: v1. Right: v2. Boxes are predictions. The scene has no reference count for measuring recall.", use_container_width=True)
+        st.image(str(cp), caption="Left: v1. Right: v2. Only in-lane predictions are shown. The scene has no reference count for measuring recall.", use_container_width=True)
 
     st.markdown("### 2. Reported test results and 720p prediction throughput")
     st.caption("Each model used a different test set. FPS measures prediction on a fixed frame, excluding dashboard rendering. Tiled mode adds two crops.")

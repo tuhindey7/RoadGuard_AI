@@ -2,7 +2,7 @@
 
 An end-to-end computer vision driver-assistance system built for Indian road and monsoon driving conditions. **RoadGuard AI** detects **Potholes**, **Unmarked Speed-breakers**, and **Unpaved Roads**, filters out off-lane hazards with a **Ground-Contact Trapezoidal Lane ROI**, scores severity (`LOW / MEDIUM / HIGH`), and renders a real-time ADAS HUD via **ONNX Runtime** (PyTorch-free, with automatic **CUDA / DirectML GTX 1650** acceleration locally and **CPU** fallback on cloud).
 
-> 🔗 **Live Demo:** [https://roadguard-adas.streamlit.app](https://roadguard-adas.streamlit.app)
+
 
 ![RoadGuard AI HUD Demo](assets/demo_hud.jpg)
 

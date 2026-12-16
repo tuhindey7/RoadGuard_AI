@@ -1,0 +1,9 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.tmp
+temp_v2/
+temp_extract/
+models/*.pt

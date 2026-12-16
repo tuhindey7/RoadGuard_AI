@@ -4,7 +4,7 @@ from streamlit.testing.v1 import AppTest
 
 
 def test_sample_and_threshold_controls():
-    app = AppTest.from_file("app.py", default_timeout=60).run()
+    app = AppTest.from_file("../app.py", default_timeout=60).run()
     assert not app.exception
     assert app.slider[0].disabled
     app.button[0].click().run()

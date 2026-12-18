@@ -1,59 +1,86 @@
-﻿# 🛣️ RoadGuard AI — Real-Time Indian Road Hazard Detection & ADAS
+# RoadGuard AI · Road hazard detection for Indian roads
 
-**[Try the live RoadGuard AI demo](https://roadguard-adas.streamlit.app/)** · Select **Try Sample Road Photo** to run detection without uploading a file.
+[**Try the live demo**](https://roadguard-adas.streamlit.app/) · [Model results](#model-results) · [Inference speed](#inference-speed) · [Run locally](#run-locally)
 
-An end-to-end computer vision driver-assistance system built for Indian road and monsoon driving conditions. **RoadGuard AI** detects **Potholes**, **Unmarked Speed-breakers**, and **Unpaved Roads**, filters out off-lane hazards with a **Ground-Contact Trapezoidal Lane ROI**, scores severity (`LOW / MEDIUM / HIGH`), and renders a real-time ADAS HUD via **ONNX Runtime** (PyTorch-free, with automatic **CUDA / DirectML GTX 1650** acceleration locally and **CPU** fallback on cloud).
+RoadGuard AI detects potholes, speed-breakers and unpaved roads in dashcam footage. It highlights hazards inside a configurable driving corridor and exports annotated video and frame-by-frame detections for review.
 
+I fine-tuned YOLO11s on a combined dataset of **7,969 images**, exported the model to ONNX and built a Streamlit app that runs on cloud CPUs and local GPUs.
 
+| Model v2 result | How it was measured |
+| --- | --- |
+| **83.1% mAP@50** | Three hazard classes across 401 held-out images |
+| **29.5 FPS** | Single-pass prediction on a 720p frame using a laptop GTX 1650 with DirectML |
+| **6.4× speedup** | Prediction time fell from 218.1 ms on CPU to 33.9 ms on the same laptop’s GPU |
 
-![RoadGuard AI HUD Demo](assets/demo_hud.jpg)
+**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Toggle **Horizon-Zoom** to see how two extra crops affect small-object detection and processing time.
 
----
+![Same road scene with one in-lane box from YOLO11n on the left and six from YOLO11s on the right](docs/roadguard-comparison.jpg)
 
-## 🔍 Iteration: Closing the Monsoon Domain Gap (Model v1 → Model v2)
+*On this sample, v1 predicted 1 pothole and v2 predicted 20. The comparison shows only predictions inside the corridor, 1 and 6 respectively. The scene has no ground-truth count, so these numbers illustrate model behavior rather than accuracy.*
 
-While **Model v1** (`YOLO11n 640px`, single dataset) reached `86.7%` mAP@50 on dry single-dataset validation, real-world testing exposed severe blind spots on multi-pothole and wet roads. **Model v2** merged **3 datasets (7,969 images, 13,983 pothole boxes — 6.6× more pothole data)** across Indian Roads, Wet/Dry Potholes, and RDD2022 India, scaled to **YOLO11s @ 768×768**, and added **Horizon-Zoom Tiling (Mini-SAHI)** + **per-class thresholds**.
+## Engineering decisions
 
-![Model v1 vs Model v2 Comparison](assets/compare_dangerous-potholes-in-the-as.jpg)
+- **Broader training data.** The first model missed clusters of potholes on wet roads. For v2, I combined Indian Roads, Wet/Dry Potholes and RDD2022 India D40, bringing the corpus to 13,983 pothole annotations.
+- **Small-object detection.** The [detector](src/detector.py) can scan two overlapping crops alongside the full frame. It maps the boxes back to the original image and removes duplicates within each class. Zoom defaults to on for photos and off for video to preserve throughput.
+- **Lane filtering.** The [scoring module](src/roi_severity.py) checks whether the bottom center of each box falls inside a trapezoid. It scores in-lane detections using image position, apparent area and hazard class.
+- **Deployment.** The [Streamlit dashboard](app.py) uses OpenCV and ONNX Runtime for inference without a PyTorch runtime dependency. Users can download annotated images, MP4 video and CSV logs.
 
----
+## Model results
 
-## 📊 Verified Benchmarks (Accuracy & Hardware Latency)
+| Model | Input | ONNX size | Dataset | Test images | mAP@50 |
+| --- | --- | ---: | --- | ---: | ---: |
+| v1 · YOLO11n | 640 × 640 | 10.2 MB | Indian Roads | 224 | 86.7% |
+| v2 · YOLO11s | 768 × 768 | 36.2 MB | Three sources | 401 | 83.1% |
 
-### Model v1 vs. Model v2 Summary (720p Dashcam Frame)
+The test sets differ, so the scores cannot establish which model performs better on the same roads. The project also reports 80.8% mAP@50 for v2 on Indian-only data.
 
-| Metric | Model v1 (Edge Baseline) | Model v2 (Multi-Domain Production) |
-| :--- | :---: | :---: |
-| **Architecture & Resolution** | YOLO11n (2.6M) @ `640×640` | **YOLO11s (9.4M) @ `768×768`** |
-| **Training Data** | Indian Roads (4,462 imgs) | **3 Merged Datasets (7,969 imgs)** |
-| **ONNX Size** | 10.2 MB | 36.2 MB |
-| **Unseen Test mAP@50** | 86.7% *(Indian-only, 224 imgs)* | **83.1% Merged** *(401 imgs)* / 80.8% Indian |
-| **Stress Test (Potholes Caught)** | 1 *(35.4% peak conf)* | **20 *(78.8% peak conf, 6 in-lane)*** |
-| **Laptop CPU (Std / +SAHI)** | **17.5 FPS** / 6.3 FPS | 4.6 FPS / 1.6 FPS |
-| **GTX 1650 DirectML (Std / +SAHI)** | **30.4 FPS** / 15.6 FPS | **29.5 FPS** / **10.1 FPS** *(6.4× speedup)* |
+### v2 performance by class
 
-### Model v2 — Unseen Merged Test Set (401 Images, 881 Instances)
+| Class | Instances | Precision | Recall | AP@50 | AP@50–95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Speed-breaker | 70 | 88.8% | 90.8% | 93.4% | 53.3% |
+| Unpaved road | 86 | 86.4% | 75.6% | 86.9% | 58.3% |
+| Pothole | 725 | 78.1% | 56.1% | 69.1% | 40.6% |
+| **All classes** | **881** | **84.4%** | **74.2%** | **83.1%** | **50.7%** |
 
-| Class | Test Instances | Precision | Recall | mAP@50 | mAP@50-95 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Speed-breaker** | 70 | 88.8% | 90.8% | **93.4%** | 53.3% |
-| **Unpaved Road** | 86 | 86.4% | 75.6% | **86.9%** | 58.3% |
-| **Pothole** | 725 | 78.1% | 56.1% | **69.1%** | 40.6% |
-| **Overall (All 3)** | **881** | **84.4%** | **74.2%** | **83.1%** | **50.7%** |
+**Pothole recall is the main limitation.** Potholes account for 725 of 881 annotations, yet the model detects only 56.1% at the reported operating point. A useful next test would measure recall separately for small and large potholes on wet and dry roads.
 
----
+[Training curves](metrics/v2/results.png) · [Precision–recall curve](metrics/v2/BoxPR_curve.png) · [Confusion matrix](metrics/v2/confusion_matrix_normalized.png)
 
-## 🚀 Run Locally
+## Inference speed
+
+These are reported local prediction rates on a fixed synthetic 720p frame. They exclude video decoding and dashboard rendering. The public demo uses CPU inference and its response time varies.
+
+| Model | CPU, single pass | CPU, zoom | GTX 1650, single pass | GTX 1650, zoom |
+| --- | ---: | ---: | ---: | ---: |
+| v1 | 17.5 FPS | 6.3 FPS | 30.4 FPS | 15.6 FPS |
+| v2 | 4.6 FPS | 1.6 FPS | 29.5 FPS | 10.1 FPS |
+
+## Run locally
+
+Both [ONNX models](models/) and the [sample photo](assets/test_images/) are included.
 
 ```bash
 git clone https://github.com/tuhindey7/RoadGuard_AI.git
-cd roadguard-ai
+cd RoadGuard_AI
 python -m venv .venv
-# Windows: .\.venv\Scripts\Activate.ps1 | Mac/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-# Optional - Windows GPU acceleration (DirectML / GTX 1650):
-# pip uninstall -y onnxruntime && pip install onnxruntime-directml
-streamlit run app.py
 ```
 
+Activate the environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS and Linux.
 
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+For optional Windows GPU acceleration, replace the CPU runtime inside the virtual environment.
+
+```powershell
+python -m pip uninstall -y onnxruntime
+python -m pip install onnxruntime-directml
+python -m streamlit run app.py
+```
+
+Check **Active Backend** in the sidebar to confirm which runtime is in use.
+
+> **Research prototype.** The corridor assumes a forward-facing camera and a roughly straight road. Severity scores do not measure pothole depth or stopping distance. Do not use the demo for driving decisions.

@@ -38,4 +38,19 @@ def run_benchmark(runs: int = 50):
 
 
 if __name__ == "__main__":
-    run_benchmark()
+    # The existing Community Cloud deployment launches this file.
+    # Only run timing loops when invoked as a command-line script.
+    import sys
+
+    in_streamlit = False
+    if "streamlit" in sys.modules:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        in_streamlit = get_script_run_ctx(suppress_warning=True) is not None
+
+    if in_streamlit:
+        from pathlib import Path
+        from runpy import run_path
+
+        run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")
+    else:
+        run_benchmark()

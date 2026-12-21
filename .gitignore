@@ -7,3 +7,8 @@ __pycache__/
 temp_v2/
 temp_extract/
 models/*.pt
+
+.pytest_cache/
+roadguard-sample.jpg
+camera.json
+.env

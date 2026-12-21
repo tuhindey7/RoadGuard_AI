@@ -1,31 +1,84 @@
-# RoadGuard AI · Road hazard detection for Indian roads
+# RoadGuard AI · Pothole detection for road footage
 
-[**Try the live demo**](https://roadguard-adas.streamlit.app/) · [Model results](#model-results) · [Inference speed](#inference-speed) · [Run locally](#run-locally)
+[**Try the web demo**](https://roadguard-adas.streamlit.app/) · [Dashcam setup](docs/dashcam.md) · [Run locally](#run-locally) · [Model results](#model-results)
 
-RoadGuard AI detects potholes, speed-breakers and unpaved roads in dashcam footage. It highlights hazards inside a configurable driving corridor and exports annotated video and frame-by-frame detections for review.
+RoadGuard AI checks that a camera can see a road, finds potholes on the visible road surface and shows **one square per detected pothole**. The same Python pipeline handles photos, video, a USB webcam or a compatible network dashcam.
 
-I fine-tuned YOLO11s on a combined dataset of **7,969 images**, exported the model to ONNX and built a Streamlit app that runs on cloud CPUs and local GPUs.
+**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Play the warning and download the annotated image or CSV. The road in the sample has no clear lane boundaries, so the labels show size alone.
 
-| Model v2 result | How it was measured |
+![RoadGuard AI local display showing a recorded road, colour-coded squares and a side panel](docs/dashcam-preview.png)
+
+*Local dashboard during a replay of the sample photo encoded as video. Counts are predictions. The photo has no verified pothole count.*
+
+## What the software does
+
+| Input or condition | Result |
 | --- | --- |
-| **83.1% mAP@50** | Three hazard classes across 401 held-out images |
-| **29.5 FPS** | Single-pass prediction on a 720p frame using a laptop GTX 1650 with DirectML |
-| **6.4× speedup** | Prediction time fell from 218.1 ms on CPU to 33.9 ms on the same laptop’s GPU |
+| Road photo with no detections | Accepts the road and reports no potholes detected. |
+| Missing road evidence | Shows “This is not a picture or video of a road.” Uploaded video is checked frame by frame. |
+| Small, medium or large apparent area | Shows **minor**, **moderate** or **hazardous** above the square. No confidence percentages appear in results. |
+| Two clear lane markings beside the pothole | Adds **inside lane** or **outside lane**. Gaps, one-sided markings and ambiguous boundaries suppress the lane label. |
+| Repeated detection in video | Plays a local warning such as “Potholes ahead. Moderate.” A verified camera setup enables estimated metres within its measured range. |
+| Compatible camera and display | The local bridge provides a camera view, a compact side panel and JSON, JPEG and WAV endpoints. |
 
-**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Toggle **Horizon-Zoom** to see how two extra crops affect small-object detection and processing time.
+**Research prototype.** The camera and model can miss hazards or raise false alarms. Apparent size varies with distance. The software cannot determine a pothole’s depth, a safe route or whether a driver has time to react. Use recordings or a parked test setup. This project does not control a vehicle.
 
-![Same road scene with one in-lane box from YOLO11n on the left and six from YOLO11s on the right](docs/roadguard-comparison.jpg)
+## Run locally
 
-*On this sample, v1 predicted 1 pothole and v2 predicted 20. The comparison shows only predictions inside the corridor, 1 and 6 respectively. The scene has no ground-truth count, so these numbers illustrate model behavior rather than accuracy.*
+On Windows with Python 3.12, extract the repository and double-click **Start-RoadGuard.bat**. The [dashcam guide](docs/dashcam.md) covers setup, compatible feeds, calibration and custom displays.
 
-## Engineering decisions
+For a manual setup, clone the repository and create an environment.
 
-- **Broader training data.** The first model missed clusters of potholes on wet roads. For v2, I combined Indian Roads, Wet/Dry Potholes and RDD2022 India D40, bringing the corpus to 13,983 pothole annotations.
-- **Small-object detection.** The [detector](src/detector.py) can scan two overlapping crops alongside the full frame. It maps the boxes back to the original image and removes duplicates within each class. Zoom defaults to on for photos and off for video to preserve throughput.
-- **Lane filtering.** The [scoring module](src/roi_severity.py) checks whether the bottom center of each box falls inside a trapezoid. It scores in-lane detections using image position, apparent area and hazard class.
-- **Deployment.** The [Streamlit dashboard](app.py) uses OpenCV and ONNX Runtime for inference without a PyTorch runtime dependency. Users can download annotated images, MP4 video and CSV logs.
+```bash
+git clone https://github.com/tuhindey7/RoadGuard_AI.git
+cd RoadGuard_AI
+python -m venv .venv
+```
+
+Activate it with `.\.venv\Scripts\Activate.ps1` on Windows PowerShell or `source .venv/bin/activate` on macOS and Linux.
+
+```bash
+python -m pip install -r requirements.txt
+python -m src.road_scene
+python -m streamlit run app.py
+```
+
+The first run downloads the pinned 31.8 MB road model and verifies its SHA-256 checksum. The pothole model and offline voice clips are included. For live input, run the bridge on the computer attached to the camera.
+
+```bash
+python dashcam.py --camera 0 --open
+```
+
+On Windows, GPU acceleration is optional. Use a compatible DirectML runtime in place of the CPU package in your virtual environment.
+
+```powershell
+python -m pip uninstall -y onnxruntime
+python -m pip install onnxruntime-directml
+python benchmark.py
+```
+
+## How it works
+
+1. **Verify the road.** [YOLOP](src/road_scene.py) predicts drivable area and markings independently of the pothole model. A connected road region must have strong support in the lower view. The system rejects uncertain scenes, including some legitimate close-ups. Live alerts pause if the road disappears.
+2. **Detect potholes.** The [YOLO11s detector](src/detector.py) runs through ONNX Runtime. Only class 1 is used. Photos can include two extra crops. Overlapping detections are suppressed and [filtered for road support](src/pipeline.py).
+3. **Read local lane paint.** [Lane analysis](src/roi_severity.py) checks visible, contrasting white or yellow paint in the segmentation. Both sides must be present at the pothole’s centre row. It never projects a lane across a gap.
+4. **Estimate size and range.** The original detection area divided by frame area sets apparent size. Below 0.002 is minor, 0.002 to below 0.009 is moderate, and 0.009 or above is hazardous. These are display heuristics. The [calibration page](docs/dashcam.md#4-enable-approximate-metres) associates two measured distances with image rows.
+5. **Speak and export.** [Alerts](src/alerts.py) need a matching detection in successive frames, prioritize likely relevant hazards and limit repeated speech. [Video export](src/video_processor.py) produces H.264 MP4 and CSV. Speech replaces the source audio. The last frame can be held briefly to finish a warning. The hosted app accepts up to 900 frames at 1080p. Local replay is available for longer recordings.
+
+## Verification
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+python quick_test_v2.py
+python benchmark.py
+```
+
+The tests include real CPU inference on the bundled road sample, lane gaps, invalid media, mixed video, calibration bounds, duplicate warnings, audio playback data, square geometry, stale displays and the Streamlit entry point. The hosted deployment starts [benchmark.py](benchmark.py), which forwards to [app.py](app.py) under Streamlit. From the terminal, the benchmark times the current road check, detection and drawing together.
 
 ## Model results
+
+I fine-tuned YOLO11s on **7,969 images** combining Indian Roads, Wet/Dry Potholes and RDD2022 India D40, with 13,983 pothole annotations. The historical training results below cover all three underlying classes. The app displays only potholes. These results predate the road filter, lane checks and speech pipeline.
 
 | Model | Input | ONNX size | Dataset | Test images | mAP@50 |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -49,38 +102,14 @@ The test sets differ, so the scores cannot establish which model performs better
 
 ## Inference speed
 
-These are reported local prediction rates on a fixed synthetic 720p frame. They exclude video decoding and dashboard rendering. The public demo uses CPU inference and its response time varies.
+These historical detector-only timings use a fixed synthetic 720p frame. They exclude road segmentation, decoding, speech and dashboard rendering. The public demo uses CPU inference and its response time varies.
 
 | Model | CPU, single pass | CPU, zoom | GTX 1650, single pass | GTX 1650, zoom |
 | --- | ---: | ---: | ---: | ---: |
 | v1 | 17.5 FPS | 6.3 FPS | 30.4 FPS | 15.6 FPS |
 | v2 | 4.6 FPS | 1.6 FPS | 29.5 FPS | 10.1 FPS |
 
-## Run locally
+## Sources and acknowledgements
 
-Both [ONNX models](models/) and the [sample photo](assets/test_images/) are included.
-
-```bash
-git clone https://github.com/tuhindey7/RoadGuard_AI.git
-cd RoadGuard_AI
-python -m venv .venv
-```
-
-Activate the environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS and Linux.
-
-```bash
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-For optional Windows GPU acceleration, replace the CPU runtime inside the virtual environment.
-
-```powershell
-python -m pip uninstall -y onnxruntime
-python -m pip install onnxruntime-directml
-python -m streamlit run app.py
-```
-
-Check **Active Backend** in the sidebar to confirm which runtime is in use.
-
-> **Research prototype.** The corridor assumes a forward-facing camera and a roughly straight road. Severity scores do not measure pothole depth or stopping distance. Do not use the demo for driving decisions.
+- The [YOLOP 320 × 320 ONNX model](https://github.com/hustvl/YOLOP/blob/8d8f68df318c71f01d6f813c024df646c7d1978f/weights/yolop-320-320.onnx) is provided by the Hust Visual Learning Team under the [MIT license](docs/YOLOP-LICENSE.txt).
+- The [offline speech generator](tools/build_voice.py) uses FFmpeg with Flite and the CMU SLT voice. The application plays pre-rendered phrases without sending camera data to a speech service.

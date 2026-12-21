@@ -7,7 +7,7 @@ import imageio_ffmpeg
 import numpy as np
 import pytest
 
-from src.pipeline import Analysis, Pothole
+from src.pipeline import SAMPLE, Analysis, Pothole
 from src.video_processor import NotRoad, process_video
 
 
@@ -81,3 +81,23 @@ def test_deployed_entrypoint():
     assert "show_level" not in app.session_state
     app.button(key="again").click().run()
     assert "report" not in app.session_state and not app.exception
+
+
+def test_open_photo_survives_viewer_upgrade():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(Path(__file__).parents[1] / "benchmark.py"), default_timeout=60)
+    hole = Pothole((60, 120, 85, 145), "minor")
+    app.session_state["report"] = {
+        "source": SAMPLE.read_bytes(),
+        "holes": [hole],
+        "sample": True,
+        "mismatch": False,
+    }
+    app.run()
+    assert not app.exception and not app.error
+    report = app.session_state["report"]
+    assert report["holes"] == [hole] and "source" not in report
+    assert list(report["viewer"]["views"]) == ["All", "Minor", "Original"]
+    app.button(key="again").click().run()
+    assert "report" not in app.session_state

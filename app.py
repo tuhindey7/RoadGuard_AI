@@ -20,6 +20,23 @@ PHOTOS = ["jpg", "jpeg", "png", "webp"]
 MOVIES = ["mp4", "mov", "avi", "mkv", "webm"]
 
 
+# Streamlit can keep resources alive while imported classes change on deploy.
+# Pass the implementation revision as an ordinary (hashed) argument to both
+# caches. Never reuse an engine or sample from a different pipeline version.
+REVISION = tuple(
+    (ui.HERE / name).stat().st_mtime_ns
+    for name in (
+        "pipeline.py",
+        "detector.py",
+        "road_scene.py",
+        "runtime.py",
+        "roi_severity.py",
+        "annotations.py",
+        "photo.py",
+    )
+)
+
+
 def upload_limit(mb):
     return (
         {"max_upload_size": mb}
@@ -28,14 +45,14 @@ def upload_limit(mb):
     )
 
 
-@st.cache_resource(show_spinner="Preparing the two vision models…")
-def engine():
+@st.cache_resource(max_entries=1, show_spinner="Preparing the two vision models…")
+def engine(revision):
     return RoadGuard()
 
 
-def scan_photo(raw, zoom):
+def scan_photo(raw, zoom, revision):
     frame, mime = read_photo(raw)
-    result = engine().analyze(frame, zoom=zoom, render=False)
+    result = engine(revision).analyze(frame, zoom=zoom, render=False)
     if not result.road:
         raise NotRoad(NO_ROAD)
     h, w = frame.shape[:2]
@@ -43,9 +60,9 @@ def scan_photo(raw, zoom):
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
-def scan_sample(zoom):
+def scan_sample(zoom, revision):
     # Only the bundled demo is shared. User photos stay in their own session.
-    return scan_photo(SAMPLE.read_bytes(), zoom)
+    return scan_photo(SAMPLE.read_bytes(), zoom, revision)
 
 
 def analyze_video(upload, voice):
@@ -67,7 +84,9 @@ def analyze_video(upload, voice):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "upload.video"
             path.write_bytes(upload.getbuffer())
-            result = process_video(path, engine(), voice=voice, progress=update, max_frames=900)
+            result = process_video(
+                path, engine(REVISION), voice=voice, progress=update, max_frames=900
+            )
     finally:
         bar.empty()
     return result
@@ -85,6 +104,14 @@ def results_header(title, subtitle):
 
 def display_image(report):
     holes = report["holes"]
+    # An already-open tab may contain the previous release's raw photo report.
+    # Preserve its detections and prepare the new viewer exactly once.
+    if "viewer" not in report:
+        raw = report["source"]
+        frame, mime = read_photo(raw)
+        height, width = frame.shape[:2]
+        report = {"holes": holes, "viewer": photo_data(raw, mime, width, height, holes)}
+        st.session_state.report = report
     results_header(
         "Photo analysis",
         "Filter the photo by severity or choose Original to compare. Totals cover the whole photo.",
@@ -209,7 +236,9 @@ def review(mode):
         if photo:
             with st.spinner("Checking the road and locating potholes…"):
                 st.session_state.report = (
-                    scan_sample(zoom) if sample else scan_photo(upload.getvalue(), zoom)
+                    scan_sample(zoom, REVISION)
+                    if sample
+                    else scan_photo(upload.getvalue(), zoom, REVISION)
                 )
         else:
             st.session_state.report = analyze_video(upload, voice)

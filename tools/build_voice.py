@@ -36,8 +36,8 @@ def render(folder):
 
 
 def prepare(folder, name):
-    # Slow speech without changing pitch. Let the opening phrase breathe.
-    speed = 0.71 if name == "intro" else 0.78
+    # Conversational timing, with no change in pitch.
+    speed = 0.91 if name == "intro" else 0.95
     filters = "atrim=start=0.88,asetpts=PTS-STARTPTS," if name == "intro" else ""
     pcm = subprocess.check_output(
         [

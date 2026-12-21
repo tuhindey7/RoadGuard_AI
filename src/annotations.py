@@ -24,7 +24,9 @@ def lettering(label, color, size):
     ImageDraw.Draw(layer).text(
         (1 - x, 1 - y), label, fill=color, font=font, stroke_width=stroke, stroke_fill=(*INK, 250)
     )
-    return layer.resize((max(1, layer.width // 2), max(1, layer.height // 2)), Image.Resampling.LANCZOS)
+    return layer.resize(
+        (max(1, layer.width // 2), max(1, layer.height // 2)), Image.Resampling.LANCZOS
+    )
 
 
 def overlap(a, b):
@@ -68,6 +70,11 @@ def positions(holes, width, height, *, enlarge=False):
         yield hole, (x, y), glyphs
 
 
+def stroke(width, height, enlarge):
+    line = max(1, round(min(width, height * 1.7) / (245 if enlarge else 330)))
+    return line, max(1, round(line * 0.4))
+
+
 def annotate(frame, holes, *, scale=1, photo=False):
     """BGR in and out. A higher display scale never changes detection geometry."""
     if not holes:
@@ -79,8 +86,7 @@ def annotate(frame, holes, *, scale=1, photo=False):
     width, height = image.size
     draw = ImageDraw.Draw(image)
     enlarge = photo and len(holes) <= 4
-    line = max(1, round(min(width, height * 1.7) / (245 if enlarge else 330)))
-    edge = max(1, round(line * 0.4))
+    line, edge = stroke(width, height, enlarge)
     for hole in holes:
         x, y, r, b = hole.box
         thickness = min(line, max(1, (r - x) // 6))

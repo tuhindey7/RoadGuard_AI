@@ -63,17 +63,21 @@ def test_refuse_fake_video(tmp_path):
 def test_deployed_entrypoint():
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file(str(Path(__file__).parents[1] / "benchmark.py"), default_timeout=90).run()
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "benchmark.py"), default_timeout=90
+    ).run()
     assert not app.exception and not app.error
     assert app.button[0].label == "Try Sample Road Photo"
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert any("Photo analysis" in h.value for h in app.subheader)
     assert app.session_state["report"]["holes"]
-    assert app.session_state["report"]["sample"]
+    report = app.session_state["report"]
+    assert list(report["viewer"]["views"]) == ["All", "Hazardous", "Moderate", "Minor", "Original"]
+    assert len(app.segmented_control) == 1  # Severity filters never trigger a Python rerun.
+    assert "Calibrate" not in str(app.segmented_control[0].options)
     assert "Snapshot" not in str(app.segmented_control[0].options)
-    assert "Original" in app.segmented_control[1].options
-    app.segmented_control[1].set_value("Hazardous").run()
-    assert app.session_state["show_level"] == "Hazardous" and not app.exception
+    assert "Distance is off" not in str(app.caption)
+    assert "show_level" not in app.session_state
     app.button(key="again").click().run()
     assert "report" not in app.session_state and not app.exception

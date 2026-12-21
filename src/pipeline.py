@@ -49,7 +49,7 @@ class RoadGuard:
         self.scene = RoadSceneModel(prefer_gpu)
         self.detector = RoadHazardDetector(ROOT / "models" / "best_v2.onnx", prefer_gpu=prefer_gpu)
 
-    def analyze(self, frame, calibration: Calibration | None = None, *, zoom=False):
+    def analyze(self, frame, calibration: Calibration | None = None, *, zoom=False, render=True):
         if frame is None or frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
             raise ValueError("Expected a decoded BGR image.")
         h, w = frame.shape[:2]
@@ -58,7 +58,6 @@ class RoadGuard:
             return Analysis(False, [], frame)
         detections = self.detector.predict(frame, conf=0.20, classes=[1], horizon_zoom=zoom)
         holes, seen = [], []
-        rows = marked_rows(frame, scene.markings) if detections else {}
         for det in detections:
             box = det["bbox"]
             if (
@@ -68,8 +67,10 @@ class RoadGuard:
             ):
                 continue
             seen.append(box)
+            if not holes:
+                rows = marked_rows(frame, scene.markings)
             meters = calibration.distance(box[3] - 1, w, h) if calibration else None
             holes.append(
                 Pothole(square_box(box, w, h), size_for(box, w, h), lane_for(box, rows), meters)
             )
-        return Analysis(True, holes, annotate(frame, holes))
+        return Analysis(True, holes, annotate(frame, holes) if render and holes else frame)

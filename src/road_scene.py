@@ -11,6 +11,7 @@ from urllib.request import urlopen
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 
 from .runtime import create_session
 
@@ -28,7 +29,9 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)
 def model_path():
     """Download once, verify before loading and never expose a partial model."""
     override = os.environ.get("ROADGUARD_SCENE_MODEL")
-    path = Path(override).expanduser() if override else Path.home() / ".cache/roadguard/yolop-320.onnx"
+    path = (
+        Path(override).expanduser() if override else Path.home() / ".cache/roadguard/yolop-320.onnx"
+    )
     if path.is_file() and sha256(path.read_bytes()).hexdigest() == DIGEST:
         return path
     if override:
@@ -92,6 +95,10 @@ class RoadSceneModel:
     def __init__(self, prefer_gpu=True):
         self.session = create_session(str(model_path()), prefer_gpu)
         self.lock = Lock()
+        # YOLOP also contains a separate object detector. Only run the graph
+        # paths needed for the driving surface and lane masks.
+        self.run_options = ort.RunOptions()
+        self.run_options.only_execute_path_to_fetches = True
 
     def inspect(self, frame):
         height, width = frame.shape[:2]
@@ -108,7 +115,9 @@ class RoadSceneModel:
         rgb = canvas[:, :, ::-1].astype(np.float32) / 255
         data = np.ascontiguousarray(((rgb - MEAN) / STD).transpose(2, 0, 1)[None])
         with self.lock:
-            drive, lane = self.session.run(["drive_area_seg", "lane_line_seg"], {"images": data})
+            drive, lane = self.session.run(
+                ["drive_area_seg", "lane_line_seg"], {"images": data}, self.run_options
+            )
         bg, fg = drive[0, :, y : y + h, x : x + w]
         surface = road_surface(fg, fg - bg)
         if surface is None:

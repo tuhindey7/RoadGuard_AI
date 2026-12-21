@@ -1,125 +1,116 @@
-﻿import cv2
-import numpy as np
+"""Pothole size, optional lane evidence and calibrated road-plane distance."""
+
 from dataclasses import dataclass
-from typing import Tuple, List
+from math import isfinite
+
+import cv2
+import numpy as np
+
+LEVELS = ("minor", "moderate", "hazardous")
 
 
-@dataclass
-class HazardAssessment:
-    class_id: int
-    class_name: str
-    confidence: float
-    bbox: Tuple[int, int, int, int]  # (x1, y1, x2, y2)
-    in_lane: bool
-    severity: str                    # "HIGH", "MEDIUM", "LOW", or "IGNORED"
-    risk_score: float                # 0.0 to 1.0
+@dataclass(frozen=True)
+class Calibration:
+    """Two measured camera-to-ground references on the same flat road."""
 
+    width: int
+    height: int
+    near_y: int
+    near_m: float
+    far_y: int
+    far_m: float
 
-class LaneROISeverityEngine:
-    """
-    Filters road hazards using a trapezoidal driving-lane Region of Interest (ROI)
-    and scores severity based on bumper proximity, hazard area, and class weight.
-    """
-
-    CLASS_WEIGHTS = {
-        "Pothole": 1.0,
-        "Speed-breaker": 0.85,
-        "Unpaved Road": 0.65,
-    }
-
-    def __init__(
-        self,
-        top_width_ratio: float = 0.28,
-        bottom_width_ratio: float = 0.86,
-        horizon_ratio: float = 0.54,
-        bottom_margin_ratio: float = 0.98,
-    ):
-        self.top_width_ratio = top_width_ratio
-        self.bottom_width_ratio = bottom_width_ratio
-        self.horizon_ratio = horizon_ratio
-        self.bottom_margin_ratio = bottom_margin_ratio
-
-    def get_roi_polygon(self, frame_w: int, frame_h: int) -> np.ndarray:
-        cx = frame_w / 2.0
-        top_y = int(frame_h * self.horizon_ratio)
-        bot_y = int(frame_h * self.bottom_margin_ratio)
-
-        top_half = (frame_w * self.top_width_ratio) / 2.0
-        bot_half = (frame_w * self.bottom_width_ratio) / 2.0
-
-        return np.array(
-            [
-                [int(cx - top_half), top_y],
-                [int(cx + top_half), top_y],
-                [int(cx + bot_half), bot_y],
-                [int(cx - bot_half), bot_y],
-            ],
-            dtype=np.int32,
-        )
-
-    def assess_detections(
-        self,
-        detections: List[dict],
-        frame_w: int,
-        frame_h: int,
-        use_roi: bool = True,
-    ) -> Tuple[List[HazardAssessment], np.ndarray]:
-        roi_poly = self.get_roi_polygon(frame_w, frame_h)
-        frame_area = float(frame_w * frame_h)
-        assessments: List[HazardAssessment] = []
-
-        for det in detections:
-            x1, y1, x2, y2 = det["bbox"]
-            # Bottom-center point = where the hazard physically contacts the road
-            contact_pt = (float((x1 + x2) / 2.0), float(y2))
-
-            in_lane = True
-            if use_roi:
-                in_lane = cv2.pointPolygonTest(roi_poly, contact_pt, False) >= 0
-
-            if not in_lane:
-                assessments.append(
-                    HazardAssessment(
-                        class_id=det["class_id"],
-                        class_name=det["class_name"],
-                        confidence=det["confidence"],
-                        bbox=det["bbox"],
-                        in_lane=False,
-                        severity="IGNORED",
-                        risk_score=0.0,
-                    )
-                )
-                continue
-
-            # 1. Proximity to car bumper (0 at horizon -> 1 at bottom of frame)
-            horizon_y = frame_h * self.horizon_ratio
-            proximity = np.clip((y2 - horizon_y) / max(1.0, (frame_h - horizon_y)), 0.0, 1.0)
-
-            # 2. Apparent hazard size (normalized against 6% of frame area)
-            box_area = max(0, x2 - x1) * max(0, y2 - y1)
-            area_score = np.clip((box_area / frame_area) / 0.06, 0.0, 1.0)
-
-            # 3. Weighted severity score
-            c_weight = self.CLASS_WEIGHTS.get(det["class_name"], 0.8)
-            risk_score = float(np.clip((0.60 * proximity + 0.40 * area_score) * c_weight, 0.0, 1.0))
-
-            if risk_score >= 0.62:
-                severity = "HIGH"
-            elif risk_score >= 0.34:
-                severity = "MEDIUM"
-            else:
-                severity = "LOW"
-
-            assessments.append(
-                HazardAssessment(
-                    class_id=det["class_id"],
-                    class_name=det["class_name"],
-                    confidence=det["confidence"],
-                    bbox=det["bbox"],
-                    in_lane=True,
-                    severity=severity,
-                    risk_score=round(risk_score, 3),
-                )
+    def __post_init__(self):
+        values = (self.width, self.height, self.near_y, self.near_m, self.far_y, self.far_m)
+        if (
+            not all(type(v) in (int, float) and isfinite(v) for v in values)
+            or not all(type(v) is int for v in (self.width, self.height, self.near_y, self.far_y))
+            or min(self.width, self.height) < 32
+            or not 0 < self.far_y < self.near_y < self.height
+            or self.near_y - self.far_y < 0.08 * self.height
+            or not 2 <= self.near_m < self.far_m <= 60
+        ):
+            raise ValueError(
+                "Use two measured distances from 2 to 60 m. The nearer point "
+                "must be at least 8% of the image height below the farther point."
             )
 
-        return assessments, roi_poly
+    def distance(self, y, width, height):
+        if (width, height) != (self.width, self.height) or not self.far_y <= y <= self.near_y:
+            return None
+        # For a fixed, level-roll pinhole camera the inverse ground depth is
+        # affine in the image row. Only interpolate between measured distances.
+        fraction = (y - self.far_y) / (self.near_y - self.far_y)
+        return round(1 / (fraction / self.near_m + (1 - fraction) / self.far_m))
+
+
+def paint_mask(frame, markings):
+    """Require both lane-model evidence and visible white or yellow paint."""
+    w = markings.shape[1]
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    hue, saturation, value = cv2.split(hsv)
+    white = (saturation < 82) & (value > 145)
+    yellow = (hue >= 12) & (hue <= 40) & (saturation >= 65) & (value > 120)
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(9, int(w * 0.055)) | 1, 1))
+    contrast = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
+    return markings & (white | yellow) & (contrast > 22)
+
+
+def marked_rows(frame, markings):
+    """Per-row lane limits. No extrapolation between dashes or across frames."""
+    h, w = markings.shape
+    if not markings.any():
+        return {}
+    paint = paint_mask(frame, markings).astype("uint8")
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(paint)
+    left, right = {}, {}
+    for k in range(1, count):
+        x, y, bw, bh, area = stats[k]
+        if bh < max(6, 0.024 * h) or area < bh * 1.2 or y + bh < 0.4 * h:
+            continue
+        ys, xs = np.where(labels[y : y + bh, x : x + bw] == k)
+        # Reject horizontal edges and wide patches. Valid paint is a slim,
+        # locally consistent stripe with a plausible perspective direction.
+        slope, intercept = np.polyfit(ys, xs, 1)
+        if abs(slope) > 3.5 or np.std(xs - (slope * ys + intercept)) > 0.018 * w:
+            continue
+        for row in range(bh):
+            line = xs[ys == row]
+            if not 1 <= len(line) <= max(5, 0.05 * w):
+                continue
+            pos = x + int(np.median(line))
+            if 0.02 * w < pos < 0.49 * w and slope <= 0.15:
+                left[y + row] = max(left.get(y + row, 0), pos)
+            elif 0.51 * w < pos < 0.98 * w and slope >= -0.15:
+                right[y + row] = min(right.get(y + row, w), pos)
+    pairs = {
+        y: (l, right[y]) for y, l in left.items() if y in right and 0.12 * w <= right[y] - l <= 0.94 * w
+    }
+    # Suppress isolated coincidences. Never fill an empty row with a neighbor.
+    return {y: pair for y, pair in pairs.items() if y - 1 in pairs and y + 1 in pairs}
+
+
+def lane_for(box, rows):
+    x1, y1, x2, y2 = box
+    limits = rows.get((y1 + y2) // 2)
+    if limits is None:
+        return None
+    l, r = limits
+    if x1 < l < x2 or x1 < r < x2:
+        return None  # Ambiguous, straddling paint.
+    return "inside lane" if l <= (x1 + x2) / 2 <= r else "outside lane"
+
+
+def size_for(box, width, height):
+    x1, y1, x2, y2 = box
+    share = (x2 - x1) * (y2 - y1) / (width * height)
+    return "hazardous" if share >= 0.009 else "moderate" if share >= 0.002 else "minor"
+
+
+def square_box(box, width, height):
+    x1, y1, x2, y2 = box
+    side = min(max(x2 - x1, y2 - y1), width - 1, height - 1)
+    left = max(0, min((x1 + x2 - side) // 2, width - 1 - side))
+    top = max(0, min((y1 + y2 - side) // 2, height - 1 - side))
+    return left, top, left + side, top + side

@@ -48,13 +48,15 @@ def paint_mask(frame, markings):
     """Require both lane-model evidence and visible white or yellow paint."""
     w = markings.shape[1]
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    hue, saturation, value = cv2.split(hsv)
-    white = (saturation < 82) & (value > 145)
-    yellow = (hue >= 12) & (hue <= 40) & (saturation >= 65) & (value > 120)
+    white = cv2.inRange(hsv, (0, 0, 146), (179, 81, 255))
+    yellow = cv2.inRange(hsv, (12, 65, 121), (40, 255, 255))
+    painted = markings & ((white | yellow) != 0)
+    if not painted.any():
+        return painted
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (max(9, int(w * 0.055)) | 1, 1))
     contrast = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
-    return markings & (white | yellow) & (contrast > 22)
+    return painted & (contrast > 22)
 
 
 def marked_rows(frame, markings):
@@ -75,17 +77,23 @@ def marked_rows(frame, markings):
         slope, intercept = np.polyfit(ys, xs, 1)
         if abs(slope) > 3.5 or np.std(xs - (slope * ys + intercept)) > 0.018 * w:
             continue
-        for row in range(bh):
-            line = xs[ys == row]
-            if not 1 <= len(line) <= max(5, 0.05 * w):
-                continue
-            pos = x + int(np.median(line))
+        # np.where gives sorted x values within each row. Compute the median
+        # directly from the two middle indexes instead of rescanning all pixels.
+        lengths = np.bincount(ys, minlength=bh)
+        starts = lengths.cumsum() - lengths
+        rows = np.flatnonzero((lengths >= 1) & (lengths <= max(5, 0.05 * w)))
+        lo = starts[rows] + (lengths[rows] - 1) // 2
+        hi = starts[rows] + lengths[rows] // 2
+        for row, center in zip(rows, (xs[lo] + xs[hi]) // 2):
+            pos = x + int(center)
             if 0.02 * w < pos < 0.49 * w and slope <= 0.15:
                 left[y + row] = max(left.get(y + row, 0), pos)
             elif 0.51 * w < pos < 0.98 * w and slope >= -0.15:
                 right[y + row] = min(right.get(y + row, w), pos)
     pairs = {
-        y: (l, right[y]) for y, l in left.items() if y in right and 0.12 * w <= right[y] - l <= 0.94 * w
+        y: (l, right[y])
+        for y, l in left.items()
+        if y in right and 0.12 * w <= right[y] - l <= 0.94 * w
     }
     # Suppress isolated coincidences. Never fill an empty row with a neighbor.
     return {y: pair for y, pair in pairs.items() if y - 1 in pairs and y + 1 in pairs}

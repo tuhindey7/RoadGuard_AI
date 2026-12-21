@@ -21,19 +21,29 @@ if errorlevel 1 (
 "%PY%" -m src.road_scene
 if errorlevel 1 goto failed
 echo.
-echo   1  Review photos or videos, or calibrate a camera
-echo   2  USB camera 0
-echo   3  USB camera 1
-echo   4  Network camera from ROADGUARD_STREAM
-echo   5  Exit
+echo   1  Review a photo or video
+echo   2  USB camera 0 - try this first for a live camera
+echo   3  USB camera 1 - try this if 2 opens your laptop camera
+echo   4  Wi-Fi camera - direct video address required
+echo   5  Test the display with the sample road - no camera needed
+echo   6  Play a saved dashcam recording
+echo   7  Exit
 echo.
-choice /c 12345 /n /m "Choose 1 to 5 "
-if errorlevel 5 exit /b 0
+choice /c 1234567 /n /m "Choose 1 to 7 "
+if errorlevel 7 exit /b 0
+if errorlevel 6 goto recording
+if errorlevel 5 goto demo
 if errorlevel 4 goto network
 if errorlevel 3 goto second
 if errorlevel 2 goto first
 "%PY%" -m streamlit run app.py --server.address 127.0.0.1
 goto finished
+:recording
+set "SOURCE=--recording"
+goto camera
+:demo
+set "SOURCE=--demo"
+goto camera
 :network
 set "SOURCE=--stream"
 goto camera
@@ -43,12 +53,8 @@ goto camera
 :first
 set "SOURCE=--camera 0"
 :camera
-set "CAL="
-if not exist camera.json goto run
-choice /m "Use camera.json measured with this exact camera and mount"
-if not errorlevel 2 set "CAL=--calibration camera.json"
-:run
-"%PY%" dashcam.py %SOURCE% %CAL% --open
+echo Keep this window open. Press Ctrl+C here to stop.
+"%PY%" dashcam.py %SOURCE% --open
 :finished
 if errorlevel 1 goto failed
 exit /b 0

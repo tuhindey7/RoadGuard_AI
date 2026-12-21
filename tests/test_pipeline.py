@@ -132,12 +132,12 @@ def test_voice_order_and_pace():
     warning = Pothole((0, 0, 30, 30), "hazardous", meters=50)
     assert announcement(warning) == "Potholes ahead. 50 meters. Hazardous."
     pcm = voice_pcm(warning)
-    assert 3.5 < len(pcm) / (2 * RATE) < 5
+    assert 2.9 < len(pcm) / (2 * RATE) < 3.45
     assert 0 < pcm.index(clip("intro")) < pcm.index(clip(50)) < pcm.index(clip("hazardous"))
     for level in PALETTE:
         plain = Pothole(warning.box, level)
         pcm = voice_pcm(plain)
-        assert len(pcm) / (2 * RATE) > 2
+        assert 1.6 < len(pcm) / (2 * RATE) < 2.25
         assert pcm.index(clip("intro")) < pcm.index(clip(level))
         assert "meters" not in announcement(plain)
 

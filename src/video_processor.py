@@ -39,7 +39,9 @@ def log_header():
 
 def log_frame(writer, index, seconds, holes):
     for hole in holes:
-        writer.writerow([index, round(seconds, 3), hole.severity, hole.lane, hole.meters, *hole.box])
+        writer.writerow(
+            [index, round(seconds, 3), hole.severity, hole.lane, hole.meters, *hole.box]
+        )
 
 
 def valid_container(path):
@@ -134,7 +136,11 @@ def _encode(folder, capture, fps, total, engine, calibration, voice, progress, m
                     ],
                     stdin=subprocess.PIPE,
                 )
-            encoder.stdin.write(result.image.tobytes())
+            encoder.stdin.write(
+                memoryview(result.image)
+                if result.image.flags.c_contiguous
+                else result.image.tobytes()
+            )
             seconds = index / fps
             log_frame(writer, index, seconds, result.potholes)
             positive += bool(result.potholes)
@@ -151,7 +157,11 @@ def _encode(folder, capture, fps, total, engine, calibration, voice, progress, m
             raise ValueError("The video is empty or stopped decoding before the end.")
         # Freeze only the final frame if a spoken warning would otherwise be cut off.
         for _ in range(max(0, math.ceil(len(track) * fps / (2 * RATE)) - index)):
-            encoder.stdin.write(result.image.tobytes())
+            encoder.stdin.write(
+                memoryview(result.image)
+                if result.image.flags.c_contiguous
+                else result.image.tobytes()
+            )
         encoder.stdin.close()
         if encoder.wait(timeout=60):
             raise RuntimeError("H.264 encoding failed.")

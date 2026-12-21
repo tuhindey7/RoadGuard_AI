@@ -1,6 +1,7 @@
 """Small, static visual elements for Streamlit. No remote fonts or scripts."""
 
 from base64 import b64encode
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from .annotations import PALETTE
 
 HERE = Path(__file__).resolve().parent
 REPO = "https://github.com/tuhindey7/RoadGuard_AI"
-MODES = {"Photo": "image", "Video": "videocam", "Dashcam": "directions_car", "Calibrate": "tune"}
+MODES = {"Photo": "image", "Video": "videocam", "Dashcam": "directions_car"}
 
 LOGO = """<svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true">
 <path d="M20 2 36 8v10q0 13-16 20Q4 31 4 18V8Z" fill="#56EDC3"/>
@@ -44,12 +45,20 @@ def svg_data(svg):
     return b64encode(svg.encode()).decode()
 
 
+photo_viewer = st.components.v2.component(
+    "roadguard_photo",
+    html=(HERE / "photo_viewer.html").read_text(encoding="utf-8"),
+    css=(HERE / "photo_viewer.css").read_text(encoding="utf-8"),
+    js=(HERE / "photo_viewer.js").read_text(encoding="utf-8"),
+)
+
+
 def reset_report():
-    for key in ("report", "show_level"):
-        st.session_state.pop(key, None)
+    st.session_state.pop("report", None)
 
 
-def shell():
+@lru_cache(maxsize=1)
+def theme():
     css = (HERE / "theme.css").read_text(encoding="utf-8")
     webfont = b64encode((HERE.parent / "assets/fonts/inter-bold.woff").read_bytes()).decode()
     css = (
@@ -57,7 +66,11 @@ def shell():
         .replace("ROAD_BYTES", svg_data(ROAD))
         .replace("LOGO_BYTES", svg_data(LOGO))
     )
-    st.html("<style>" + css + "</style>")
+    return "<style>" + css + "</style>"
+
+
+def shell():
+    st.html(theme())
     with st.container(key="mast"):
         brand, links = st.columns([1, 1.75], vertical_alignment="center")
         brand.html('<div class="rg-logo"><span>RoadGuard <b>AI</b></span></div>')
@@ -85,21 +98,20 @@ def required_selection():
 
 def banner(mode):
     titles = {
-        "Photo": ("See what the road", "hides.", "Find potholes in a road photo and hear the warning."),
+        "Photo": (
+            "See what the road",
+            "hides.",
+            "Find potholes in a road photo and hear the warning.",
+        ),
         "Video": (
             "Review the road",
             "in motion.",
             "Mark potholes in your footage and export a video with voice alerts.",
         ),
         "Dashcam": (
-            "Your camera,",
-            "live.",
-            "Connect a compatible camera to a display on the same computer.",
-        ),
-        "Calibrate": (
-            "Put distance",
-            "in the picture.",
-            "Use two measured points to estimate how far away a pothole is.",
+            "Connect your",
+            "dashcam.",
+            "Run the camera on your computer. Start with the sample before connecting a live feed.",
         ),
     }
     title, accent, hint = titles[mode]
@@ -111,7 +123,7 @@ def label(text, extra=""):
     st.html(f'<div class="rg-label">{escape(text)}<span>{escape(extra)}</span></div>')
 
 
-def summary(holes, focus):
+def summary(holes):
     heading = "Pothole detected" if len(holes) == 1 else "Potholes detected"
     stats = "".join(
         f'<div style="--accent:{color}"><b>{sum(p.severity == level for p in holes)}</b>'
@@ -120,12 +132,24 @@ def summary(holes, focus):
     )
     st.html(f"""<div class="rg-result"><span>{len(holes)}</span>
         <h2>{heading}</h2></div><div class="rg-stats">{stats}</div>""")
-    if focus == "Original":
-        st.caption("The image shows the original photo. The counts cover all detections.")
-    elif focus != "All":
-        st.caption(
-            f"The photo shows {focus.lower()} potholes only. Counts and CSV cover all detections."
-        )
+
+
+def details(holes):
+    lane = any(p.lane for p in holes)
+    cells = "".join(
+        f"<tr><td>{i}</td><td>{escape(p.severity.capitalize())}</td>"
+        + (f"<td>{escape(p.lane or '—')}</td>" if lane else "")
+        + f"<td>{escape(str(p.box))}</td></tr>"
+        for i, p in enumerate(holes, 1)
+    )
+    label = "<th>Lane</th>" if lane else ""
+    st.html(f"""<div class="rg-table"><table><thead><tr><th>#</th><th>Size</th>{label}
+        <th>Square (source px)</th></tr></thead><tbody>{cells}</tbody></table></div>""")
+
+
+def step(number, title, hint):
+    st.html(f"""<div class="rg-step"><span>{number}</span>
+        <div><b>{escape(title)}</b><p>{escape(hint)}</p></div></div>""")
 
 
 def footer():

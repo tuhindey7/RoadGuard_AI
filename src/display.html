@@ -29,7 +29,12 @@ button{padding:.85em;border-radius:10px;cursor:pointer;border:1px solid #395167;
 button:hover,button:focus-visible{border-color:var(--mint)}
 footer{margin:0 3vw 14px}
 a{color:var(--mint)}
-#connection{color:var(--mint);font-size:.7rem}
+#connection{color:var(--mint);font-size:.75rem}
+#note:empty{display:none}
+#connection[data-idle=true]{color:#ffbc31}
+#message{line-height:1.45}
+#mode:focus-visible{outline:2px solid var(--mint)}
+@media(max-width:480px){header small{display:none}}
 #counts .line{font-size:1.12rem;font-weight:650;letter-spacing:-.01em;text-transform:capitalize}
 #counts .line span{font-size:1rem}
 body.panel #connection{font-size:.63rem;letter-spacing:.06em}
@@ -43,7 +48,7 @@ body.panel aside{min-height:75vh}
 <header><strong><svg width="31" height="31" viewBox="0 0 40 40" fill="none" aria-hidden="true">
 <path d="M20 2 36 8v10q0 13-16 20Q4 31 4 18V8Z" fill="#56EDC3"/>
 <path d="M16 9h8l7 17-11 7-11-7Z" fill="#0B2632"/>
-<path d="M20 11v4m0 3v5m0 3v6" stroke="#72F8D1" stroke-width="2.1"/></svg>RoadGuard <em>AI</em></strong><small>Local camera &nbsp; / &nbsp; Experimental preview</small><span id="connection" class="tag" role="status">Connecting</span></header>
+<path d="M20 11v4m0 3v5m0 3v6" stroke="#72F8D1" stroke-width="2.1"/></svg>RoadGuard <em>AI</em></strong><small id="source">Local display &nbsp; / &nbsp; Experimental preview</small><span id="connection" class="tag" role="status">Connecting</span></header>
 <main>
 <section><img id="video" alt="Road camera with square pothole annotations" hidden><div id="message">Waiting for camera</div></section>
 <aside>
@@ -60,15 +65,26 @@ body.panel aside{min-height:75vh}
 <script>
 const byId = id => document.getElementById(id);
 const video = byId('video'), audio = new Audio();
-const panel = new URLSearchParams(location.search).has('panel');
-if (panel) {
-  document.body.className = 'panel';
-  byId('mode').textContent = 'Show camera';
-  byId('mode').href = '/';
-}
 let enabled = false, lastEvent = -1, lastFrame = -1, playingTest = false;
+let panel, lastUpdate = '';
+function layout() {
+  panel = new URLSearchParams(location.search).has('panel');
+  document.body.classList.toggle('panel', panel);
+  byId('mode').textContent = panel ? 'Show camera' : 'Side panel only';
+  byId('mode').href = panel ? '/' : '?panel=1';
+  lastUpdate = '';
+  lastFrame = -1;
+}
+layout();
+window.addEventListener('popstate', layout);
+byId('mode').onclick = event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState({}, '', byId('mode').href);
+  layout();
+};
 function mute() {
-  enabled = false; audio.pause(); byId('voice').textContent = 'Enable voice';
+  enabled = false; playingTest = false; audio.pause(); byId('voice').textContent = 'Enable voice';
   byId('voice').setAttribute('aria-pressed', 'false'); byId('sound').textContent = 'Voice is off.';
 }
 function play(src, test) {
@@ -89,7 +105,16 @@ const states = {connecting:'Waiting for camera', delayed:'Feed delayed', disconn
                 no_road:'This is not a picture or video of a road.', ended:'Replay ended', unavailable:'Feed unavailable'};
 function show(data) {
   const active = data.state === 'active', holes = data.potholes || [], main = holes[0], status = states[data.state] || 'Feed unavailable';
-  byId('connection').textContent = active ? 'Camera connected' : 'Preview paused';
+  const update = [data.frame_id, data.state, data.warning?.id].join('/');
+  if (update === lastUpdate) return;
+  lastUpdate = update;
+  const demo = data.source === 'demo', replay = data.source === 'replay';
+  const ready = active || data.state === 'no_road';
+  byId('source').textContent = demo ? 'Display test' : replay ? 'Local recording' : 'Local camera';
+  byId('connection').dataset.idle = String(!ready);
+  byId('connection').textContent = demo ? 'Demo · Sample photo' :
+    replay ? (data.state === 'ended' ? 'Replay ended' : 'Recorded video') :
+    ready ? 'Camera connected' : status;
   byId('message').textContent = active ? '' : status;
   video.hidden = !active;
   if (!active) {
@@ -105,8 +130,17 @@ function show(data) {
   byId('distance').hidden = !main?.meters;
   byId('distance').textContent = main?.meters ? '≈ ' + main.meters + ' m' : '';
   byId('lane').hidden = !main?.lane; byId('lane').textContent = main?.lane || '';
-  byId('note').textContent = !active ? '' : !data.calibrated ? 'Distance off · Camera calibration required' :
-                             main && !main.meters ? 'Distance outside calibration range' : 'Camera calibration loaded';
+  const help = {
+    connecting: 'Starting the road check…',
+    delayed: 'The feed is too slow. Try a lower camera resolution or a recording.',
+    disconnected: 'Retrying. Check the cable, camera number or Wi-Fi connection.',
+    no_road: 'A frame arrived. Point the camera at a road to start detection.',
+    ended: 'Press Ctrl+C in the terminal to finish.',
+    unavailable: 'Make sure the RoadGuard window is still running.'
+  };
+  byId('note').textContent = !active ? help[data.state] || '' :
+    demo ? 'Sample photo only. No live camera is connected.' :
+    replay ? 'Recorded footage. Playback can slow during processing.' : '';
   const counts = byId('counts'); counts.replaceChildren(); counts.hidden = !main;
   for (const level of ['hazardous','moderate','minor']) {
     const n = holes.filter(o => o.severity === level).length;
@@ -120,14 +154,16 @@ function show(data) {
     if (enabled) {byId('sound').textContent = data.warning.text; play(data.warning.audio, false);}
   }
 }
-video.onerror = () => {video.hidden = true; lastFrame = -1;};
+video.onerror = () => {video.hidden = true; lastFrame = -1; lastUpdate = '';};
 async function poll() {
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 1250);
   try {
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 1250);
     const response = await fetch('/status.json', {cache:'no-store', signal:controller.signal});
-    const data = await response.json(); clearTimeout(timer); show(data);
+    const data = await response.json();
+    show(data);
   } catch {show({state:'unavailable'});}
-  setTimeout(poll, 130);
+  finally {clearTimeout(timer);}
+  setTimeout(poll, document.hidden ? 500 : 130);
 }
 poll();
 </script>

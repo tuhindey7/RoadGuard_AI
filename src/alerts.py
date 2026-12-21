@@ -39,8 +39,8 @@ def voice_pcm(hole):
     if hole.meters is not None:
         parts.append(clip(hole.meters))
     parts.append(clip(hole.severity))
-    pause = bytes(2 * round(RATE * 0.16))
-    return bytes(2 * round(RATE * 0.09)) + pause.join(parts) + bytes(2 * round(RATE * 0.10))
+    pause = bytes(2 * round(RATE * 0.105))
+    return bytes(2 * round(RATE * 0.05)) + pause.join(parts) + bytes(2 * round(RATE * 0.07))
 
 
 def wav_bytes(pcm):

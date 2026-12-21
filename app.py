@@ -3,6 +3,7 @@
 import json
 import logging
 from dataclasses import asdict
+from inspect import signature
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,16 +11,23 @@ import cv2
 import numpy as np
 import streamlit as st
 
+from src import ui
 from src.alerts import announcement, priority, voice_pcm, wav_bytes
-from src.pipeline import SAMPLE, RoadGuard
+from src.annotations import PALETTE, annotate
+from src.pipeline import SAMPLE, Pothole, RoadGuard
 from src.road_scene import NO_ROAD
-from src.roi_severity import LEVELS, Calibration
+from src.roi_severity import Calibration
 from src.video_processor import NotRoad, log_frame, log_header, process_video
 
 st.set_page_config(page_title="RoadGuard AI | Pothole detection", page_icon="🛣️", layout="wide")
-REPO = "https://github.com/tuhindey7/RoadGuard_AI"
 PHOTOS = ["jpg", "jpeg", "png", "webp"]
 MOVIES = ["mp4", "mov", "avi", "mkv", "webm"]
+
+
+def upload_limit(mb):
+    return (
+        {"max_upload_size": mb} if "max_upload_size" in signature(st.file_uploader).parameters else {}
+    )
 
 
 @st.cache_resource(show_spinner="Preparing the two vision models…")
@@ -41,13 +49,15 @@ def decode(raw):
 
 
 def calibration_setup():
-    st.subheader("Measure distance with your own camera")
+    st.subheader("Set your reference points")
     st.write(
         "Park on a flat, closed test area. Keep the camera fixed and level from side to side. "
         "Measure two points straight ahead from the ground directly under the camera. "
         "Place a marker at each point. Capture a full frame without cropping or zooming."
     )
-    source = st.file_uploader("Road photo with both markers", type=PHOTOS, key="reference")
+    source = st.file_uploader(
+        "Road photo with both markers", type=PHOTOS, key="reference", **upload_limit(20)
+    )
     if source is None:
         return
     frame = decode(source.getvalue())
@@ -87,50 +97,7 @@ def calibration_setup():
         st.write("Load camera.json in the review panel or pass it to the local dashcam command.")
 
 
-def display_image(result):
-    holes = result.potholes
-    view, details = st.columns([2, 1])
-    view.image(result.image, channels="BGR", width="stretch")
-    with details:
-        if holes:
-            top = max(holes, key=priority)
-            st.subheader(f"{len(holes)} pothole{'s' if len(holes) != 1 else ''} detected")
-            st.write(announcement(top))
-            st.audio(wav_bytes(voice_pcm(top)), format="audio/wav")
-            counts = {level: sum(p.severity == level for p in holes) for level in LEVELS}
-            for level, count in reversed(list(counts.items())):
-                if count:
-                    st.markdown(f"**{level.capitalize()}** &nbsp; {count}")
-        else:
-            st.success("Road recognized. No potholes detected.")
-        st.download_button(
-            "Download photo",
-            cv2.imencode(".png", result.image)[1].tobytes(),
-            "roadguard.png",
-            "image/png",
-            on_click="ignore",
-        )
-        if holes:
-            out, writer = log_header()
-            log_frame(writer, 0, 0, holes)
-            st.download_button(
-                "Download detections", out.getvalue(), "potholes.csv", "text/csv", on_click="ignore"
-            )
-    if holes:
-        data = [
-            {
-                "Size": p.severity,
-                **({"Lane": p.lane} if p.lane else {}),
-                **({"Estimate (m)": p.meters} if p.meters else {}),
-                "Square (px)": str(p.box),
-            }
-            for p in holes
-        ]
-        with st.expander("Pothole details"):
-            st.dataframe(data, hide_index=True, width="stretch")
-
-
-def video_review(upload, calibration, voice):
+def analyze_video(upload, calibration, voice):
     bar = st.progress(0, text="Checking the road…")
 
     def update(done, total):
@@ -145,123 +112,278 @@ def video_review(upload, calibration, voice):
             )
     finally:
         bar.empty()
-    st.video(result.video, format="video/mp4")
+    return result
+
+
+def results_header(title, subtitle):
+    heading, action = st.columns([4, 1], vertical_alignment="center")
+    with heading:
+        st.subheader(title, anchor=False)
+        st.caption(subtitle)
+    action.button(
+        "New scan", key="again", icon=":material/add:", width="stretch", on_click=ui.reset_report
+    )
+
+
+def display_image(report):
+    holes, raw = report["holes"], report["source"]
+    frame = decode(raw)
+    h, w = frame.shape[:2]
+    results_header(
+        "Photo analysis", "Select a severity to isolate its squares, or choose Original to compare."
+    )
+    view, details = st.columns([2.05, 1], gap="medium")
+    with view, st.container(key="view"):
+        options = (
+            ["All"]
+            + [s.capitalize() for s in PALETTE if any(p.severity == s for p in holes)]
+            + ["Original"]
+        )
+        focus = "Original"
+        if holes:
+            focus = (
+                st.segmented_control(
+                    "Display detections",
+                    options,
+                    default="All",
+                    key="show_level",
+                    width="stretch",
+                    label_visibility="collapsed",
+                    **ui.required_selection(),
+                )
+                or "All"
+            )
+        shown = holes if focus == "All" else [p for p in holes if p.severity == focus.lower()]
+        # Keep the original pixel coordinates for calibration, CSV and on-device clients.
+        # Render small stills on a denser canvas so their lettering survives browser scaling.
+        scale = 3 if max(h, w) < 720 else 2 if max(h, w) < 1200 else 1
+        marked = annotate(frame, shown, scale=scale, photo=True) if shown else frame
+        image = cv2.imencode(".png", marked)[1].tobytes()
+        st.image(image, width="stretch")
+        ui.label(
+            "Original" if focus == "Original" else f"{len(shown)} of {len(holes)} shown",
+            f"Source  ·  {w} × {h}",
+        )
+    with details, st.container(key="insights"):
+        if holes:
+            top = max(holes, key=priority)
+            ui.summary(holes, focus)
+            st.html(f"""<div class="rg-speech"><label>Voice alert</label>
+            <p>{announcement(top)}</p></div>""")
+            st.audio(wav_bytes(voice_pcm(top)), format="audio/wav")
+            if report["mismatch"]:
+                st.warning("The resolution differs from the calibration. Distance is off.")
+            elif report["sample"]:
+                st.caption("Distance is off for the sample. Open Dashcam to hear a 50 m example.")
+            elif top.meters is None:
+                st.caption(
+                    "Distance needs a matching camera calibration and a pothole within its measured range."
+                )
+            else:
+                st.caption("Distance is estimated from the camera calibration.")
+        else:
+            st.success("Road recognized. No potholes detected.")
+        st.download_button(
+            "Download photo",
+            image,
+            "roadguard.png",
+            "image/png",
+            on_click="ignore",
+            icon=":material/download:",
+            type="primary",
+            width="stretch",
+        )
+        if holes:
+            out, writer = log_header()
+            log_frame(writer, 0, 0, holes)
+            st.download_button(
+                "Download detections",
+                out.getvalue(),
+                "potholes.csv",
+                "text/csv",
+                on_click="ignore",
+                icon=":material/table_view:",
+                width="stretch",
+            )
+    if holes:
+        data = [
+            {
+                "Size": p.severity.capitalize(),
+                **({"Lane": p.lane} if p.lane else {}),
+                **({"Estimate (m)": p.meters} if p.meters else {}),
+                "Square (source px)": str(p.box),
+            }
+            for p in holes
+        ]
+        with st.expander("Pothole details"):
+            st.caption(
+                "Size reflects how much of the image each detection covers. It cannot measure depth."
+            )
+            st.dataframe(data, hide_index=True, width="stretch")
+
+
+def display_video(result):
+    results_header("Video analysis", f"{result.frames} frames reviewed")
+    with st.container(key="player"):
+        st.video(result.video, format="video/mp4")
     if result.with_potholes:
         st.write(
             f"Potholes detected in **{result.with_potholes} of {result.frames}** frames. "
-            f"**{result.warnings}** spoken warnings."
+            f"**{result.warnings}** spoken warning{'s' if result.warnings != 1 else ''}."
         )
     else:
         st.success("Road recognized. No potholes detected.")
     a, b = st.columns(2)
-    a.download_button("Download video", result.video, "roadguard.mp4", "video/mp4", on_click="ignore")
-    b.download_button("Download detections", result.log, "potholes.csv", "text/csv", on_click="ignore")
+    a.download_button(
+        "Download video",
+        result.video,
+        "roadguard.mp4",
+        "video/mp4",
+        on_click="ignore",
+        icon=":material/download:",
+        width="stretch",
+        type="primary",
+    )
+    b.download_button(
+        "Download detections",
+        result.log,
+        "potholes.csv",
+        "text/csv",
+        on_click="ignore",
+        icon=":material/table_view:",
+        width="stretch",
+    )
 
 
 def review(mode):
-    calibration = None
-    with st.sidebar:
-        st.subheader("Review settings")
-        if mode == "Video":
-            voice = st.toggle("Add spoken warnings", True)
-            st.caption(
-                "The export replaces the original soundtrack. A warning needs two matching frames."
-            )
-        else:
-            zoom = st.toggle("Scan for smaller potholes", True, help="Run two extra zoomed views.")
-        config = st.file_uploader("Camera calibration (optional)", type=["json"])
-        if config:
-            try:
-                calibration = Calibration(**json.loads(config.getvalue()))
-            except (ValueError, TypeError, UnicodeError):
-                st.error("Invalid camera configuration. Use the Calibrate page to create camera.json.")
-                st.stop()
-            st.caption(
-                f"Use only with this fixed camera at {calibration.width} × {calibration.height}."
-            )
-        else:
-            st.caption("Distance is off. Use Calibrate to enable estimated metres for your camera.")
-    sample = False
-    if mode == "Photo":
-        upload = st.file_uploader("Choose a road photo", type=PHOTOS)
-        if upload is None:
-            sample = st.button("Try Sample Road Photo", type="primary")
-            if not sample:
-                st.image(
-                    str(SAMPLE),
-                    caption="Sample · A rural road with no clear lane boundaries",
-                    width=620,
-                )
-                return
-    elif mode == "Video":
-        st.caption(
-            "Short clips up to 900 frames at 1080p. Every frame must show a road. "
-            "Processing can take several minutes. Use the local bridge for a live feed."
+    photo = mode == "Photo"
+    settings, preview = st.columns([1, 1.88], gap="medium")
+    with settings, st.container(key="setup"):
+        st.subheader("Road photo" if photo else "Road video", anchor=False)
+        upload = st.file_uploader(
+            "Choose a road photo" if photo else "Choose a road video",
+            type=PHOTOS if photo else MOVIES,
+            label_visibility="collapsed",
+            key=f"source_{mode}",
+            **upload_limit(20 if photo else 200),
         )
-        upload = st.file_uploader("Choose a road video", type=MOVIES)
-    else:
-        upload = st.camera_input("Take a forward-facing road photo while parked")
-    if not sample and (upload is None or not st.button("Check road", type="primary")):
+        if not photo:
+            st.caption("Up to 900 frames at 1080p. A road must be visible in every frame.")
+        sample = False
+        submitted = False
+        if upload is not None:
+            submitted = st.button(
+                "Analyze photo" if photo else "Analyze video",
+                icon=":material/document_scanner:",
+                type="primary",
+                width="stretch",
+            )
+        elif photo:
+            st.html('<div class="rg-or">or</div>')
+            sample = st.button(
+                "Try Sample Road Photo", type="primary", icon=":material/play_arrow:", width="stretch"
+            )
+        if photo:
+            zoom = st.toggle("Scan for smaller potholes", True, help="Runs two extra zoomed views.")
+        else:
+            voice = st.toggle("Add spoken warnings", True)
+            st.caption("The export replaces the original audio. Voice alerts need two matching frames.")
+        with st.expander("Camera calibration", icon=":material/straighten:"):
+            st.caption("Optional. Upload camera.json to hear estimated metres for your own camera.")
+            config = st.file_uploader(
+                "Camera calibration (optional)",
+                type=["json"],
+                key="config",
+                **upload_limit(1),
+                label_visibility="collapsed",
+            )
+            if config is None:
+                st.caption("Create this file under Calibrate.")
+    if not (sample or submitted):
+        with preview, st.container(key="view"):
+            if upload is not None:
+                ui.label("Ready to scan", "Photo" if photo else "Video")
+                if photo:
+                    st.image(decode(upload.getvalue()), channels="BGR", width="stretch")
+                else:
+                    st.write(
+                        "Select **Analyze video** to check this recording and export your results."
+                    )
+            else:
+                ui.label("Sample road", "Photo" if photo else "Waiting for footage")
+                st.image(str(SAMPLE), width="stretch")
         return
-    if mode == "Video":
-        video_review(upload, calibration, voice)
-    else:
-        frame = decode(SAMPLE.read_bytes() if sample else upload.getvalue())
-        if sample:
-            calibration = None
-        if calibration and frame.shape[:2] != (calibration.height, calibration.width):
-            st.warning("Resolution differs from calibration. Distance is off for this photo.")
-        with st.spinner("Checking the road and locating potholes…"):
-            result = engine().analyze(frame, calibration, zoom=zoom)
-        if not result.road:
-            raise NotRoad(NO_ROAD)
-        display_image(result)
-    st.caption(f"Detection engine · {engine().detector.backend}")
+    calibration = None
+    if config and not sample:
+        try:
+            calibration = Calibration(**json.loads(config.getvalue()))
+        except (ValueError, TypeError, UnicodeError) as exc:
+            raise ValueError("Invalid calibration file. Use Calibrate to create camera.json.") from exc
+    with preview:
+        if photo:
+            raw = SAMPLE.read_bytes() if sample else upload.getvalue()
+            frame = decode(raw)
+            mismatch = bool(calibration and frame.shape[:2] != (calibration.height, calibration.width))
+            with st.spinner("Checking the road and locating potholes…"):
+                result = engine().analyze(frame, calibration, zoom=zoom)
+            if not result.road:
+                raise NotRoad(NO_ROAD)
+            st.session_state.report = {
+                "source": raw,
+                "holes": result.potholes,
+                "sample": sample,
+                "mismatch": mismatch,
+            }
+        else:
+            st.session_state.report = analyze_video(upload, calibration, voice)
+    st.rerun()
+
+
+def dashcam_setup():
+    left, right = st.columns([1, 1.4], gap="medium")
+    with left, st.container(key="local"):
+        st.subheader("Local camera setup", anchor=False)
+        st.write("Run this command on the computer connected to your camera and display.")
+        st.code("python dashcam.py --camera 0 --open", language="bash")
+        st.write(
+            "Select **Side panel only** for a narrow screen. Choose **Enable voice** while parked."
+        )
+        st.link_button(
+            "Open the dashcam guide",
+            ui.REPO + "/blob/main/docs/dashcam.md",
+            icon=":material/open_in_new:",
+            width="stretch",
+        )
+        st.caption(
+            "The stream stays on your computer. Keep camera URLs and passwords out of the web app."
+        )
+    with right, st.container(key="view"):
+        ui.label("Display preview", "Recorded sample")
+        st.image(str(ui.HERE.parent / "docs/dashcam-preview.png"), width="stretch")
+        ui.label("Voice preview", "Example · 50 m")
+        st.audio(
+            wav_bytes(voice_pcm(Pothole((0, 0, 0, 0), "hazardous", meters=50))), format="audio/wav"
+        )
+        with st.expander("Connect a calibrated camera"):
+            st.code("python dashcam.py --camera 0 --calibration camera.json --open", language="bash")
 
 
 def main():
-    st.markdown("**ROADGUARD AI** &nbsp; / &nbsp; POTHOLE DETECTION")
-    st.title("Check the road ahead")
-    st.write(
-        "One square per pothole. Size is estimated from the image. "
-        "Lane position appears only where both boundaries are clearly marked."
-    )
-    mode = st.radio(
-        "Source",
-        ["Photo", "Video", "Snapshot", "Dashcam", "Calibrate"],
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-    with st.sidebar:
-        st.caption("RESEARCH PROTOTYPE")
-        st.markdown(
-            "**Minor** · Small in the image  \n**Moderate** · Medium in the image  \n"
-            "**Hazardous** · Large in the image"
-        )
-        st.caption(
-            "Potholes can be missed. These labels cannot measure depth or certify a road is safe. "
-            "Review while parked. Never rely on this app for driving decisions."
-        )
-        st.markdown(f"[Source and model results]({REPO})")
-    if mode == "Dashcam":
-        st.subheader("Connect a local camera")
-        st.write(
-            "Run the bridge on the computer connected to your camera and side display. "
-            "The camera feed stays on that computer. Keep camera URLs and passwords out of this web app."
-        )
-        st.code("python dashcam.py --camera 0 --open", language="bash")
-        st.write(
-            "Open the local display, choose **Side panel only** if needed, then **Enable voice**. "
-            "A short test warning plays. For estimates, download a measured setup from Calibrate."
-        )
-        st.code("python dashcam.py --camera 0 --calibration camera.json --open", language="bash")
-        st.markdown(
-            f"[Installation, network cameras and display integration]({REPO}/blob/main/docs/dashcam.md)"
-        )
-    elif mode == "Calibrate":
-        calibration_setup()
-    else:
-        review(mode)
+    mode = ui.shell()
+    report = st.session_state.get("report")
+    if report is None:
+        ui.banner(mode)
+        if mode == "Dashcam":
+            dashcam_setup()
+        elif mode == "Calibrate":
+            calibration_setup()
+        else:
+            review(mode)
+    elif mode == "Photo":
+        display_image(report)
+    elif mode == "Video":
+        display_video(report)
+    ui.footer()
 
 
 if __name__ == "__main__":

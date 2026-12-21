@@ -68,7 +68,7 @@ python dashcam.py --camera 0 --calibration camera.json --open
 
 The bridge interpolates inverse distance between the two reference rows. It uses the bottom of the original detection, before the square is drawn. The number estimates forward ground distance from the camera. It is rounded to metres and describes the captured frame. It does not account for subsequent vehicle movement. Slopes, bends, bumps, lens distortion and inaccurate boxes affect it. Values outside the measured range or from a different frame resolution are withheld.
 
-A voice example is **“Potholes ahead. Hazardous. About 12 meters.”** Without a usable measurement the last sentence is omitted. Size labels describe apparent image area. A distant large pothole can look small. No depth measurement is performed.
+A voice example is **“Potholes ahead. 12 meters. Hazardous.”** Without a usable measurement the distance is omitted. Open **Dashcam** in the review app for a [50 m voice preview](voice.md). Size labels describe apparent image area. A distant large pothole can look small. No depth measurement is performed.
 
 ## 5. Build a compatible local client
 
@@ -91,7 +91,7 @@ Example response with an unmarked road and calibrated camera
   "frame_size": [1280, 720],
   "age_ms": 102,
   "potholes": [{"box": [490, 440, 606, 556], "severity": "hazardous", "meters": 12}],
-  "warning": {"id": 7, "text": "Potholes ahead. Hazardous. About 12 meters.", "audio": "/warning/7.wav"}
+  "warning": {"id": 7, "text": "Potholes ahead. 12 meters. Hazardous.", "audio": "/warning/7.wav"}
 }
 ```
 

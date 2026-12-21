@@ -22,10 +22,8 @@ def priority(hole):
 
 
 def announcement(hole):
-    text = f"Potholes ahead. {hole.severity.capitalize()}."
-    if hole.meters is not None:
-        text += f" About {hole.meters} meters."
-    return text
+    distance = f" {hole.meters} meters." if hole.meters is not None else ""
+    return f"Potholes ahead.{distance} {hole.severity.capitalize()}."
 
 
 @lru_cache(maxsize=64)
@@ -35,7 +33,14 @@ def clip(word):
 
 
 def voice_pcm(hole):
-    return clip(hole.severity) + (clip(hole.meters) if hole.meters is not None else b"")
+    # Pauses separate the range from the level. The same waveform is used by
+    # the browser, video export and local bridge, even without internet.
+    parts = [clip("intro")]
+    if hole.meters is not None:
+        parts.append(clip(hole.meters))
+    parts.append(clip(hole.severity))
+    pause = bytes(2 * round(RATE * 0.16))
+    return bytes(2 * round(RATE * 0.09)) + pause.join(parts) + bytes(2 * round(RATE * 0.10))
 
 
 def wav_bytes(pcm):

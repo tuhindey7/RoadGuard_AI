@@ -13,7 +13,7 @@ if not exist ".venv\Scripts\python.exe" goto missing
 set "PY=.venv\Scripts\python.exe"
 "%PY%" -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1
 if errorlevel 1 goto missing
-"%PY%" -c "import streamlit, cv2, numpy, onnxruntime, imageio_ffmpeg" >nul 2>&1
+"%PY%" -c "import streamlit, cv2, numpy, onnxruntime, imageio_ffmpeg, PIL" >nul 2>&1
 if errorlevel 1 (
   "%PY%" -m pip install -r requirements.txt
   if errorlevel 1 goto failed

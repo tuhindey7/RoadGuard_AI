@@ -6,21 +6,21 @@
 <title>RoadGuard AI · Camera display</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0c1218;color:#edf4f7;font-family:system-ui,sans-serif;--soft:#a1b4c6;--mint:#69e1bf}
+body{margin:0;background:#0a111c;color:#edf4f7;font-family:system-ui,sans-serif;--soft:#a1b4c6;--mint:#59efc4}
 header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header{padding:16px 3vw;border-bottom:1px solid #273641}
-strong{font-size:1.22rem;letter-spacing:-.5px}
+header{padding:16px 3vw;border-bottom:1px solid #27354a}
+strong{display:flex;align-items:center;gap:.3rem;font-size:1.29rem;letter-spacing:-.5px}
 em{color:var(--mint);font-style:normal}
 small,.meta,footer{color:var(--soft);font-size:.86rem}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,27%);gap:20px;padding:3vw;min-height:77vh}
-section{position:relative;display:grid;place-items:center;overflow:hidden;border-radius:14px;background:#070b0f;min-height:32vh}
+section{position:relative;display:grid;place-items:center;overflow:hidden;border-radius:17px;background:#070b0f;min-height:32vh}
 #video{display:block;width:100%;max-height:73vh;object-fit:contain}
 #video[hidden],*[hidden]{display:none!important}
 #message{position:absolute;font-size:1.25rem;max-width:80%;text-align:center;color:var(--soft)}
-aside{display:flex;flex-direction:column;gap:14px;background:#151f2a;padding:clamp(14px,2vw,32px);border:1px solid #273641;border-radius:14px}
+aside{display:flex;flex-direction:column;gap:14px;background:#101b29;padding:clamp(14px,2vw,32px);border:1px solid #27354a;border-radius:17px}
 .tag{letter-spacing:2px;text-transform:uppercase;font-size:.75rem;font-weight:700;color:var(--soft)}
 #level{font-weight:750;line-height:1.08;font-size:clamp(1.75rem,3vw,3rem);letter-spacing:-.045em;overflow-wrap:anywhere;margin-top:.35em}
-.hazardous{color:#ff8277}.moderate{color:#ffc258}.minor{color:var(--mint)}
+.hazardous{color:#ff727d}.moderate{color:#ffbc31}.minor{color:var(--mint)}
 #distance{font-size:clamp(1.6rem,3vw,3.5rem);font-weight:600;font-variant-numeric:tabular-nums}
 #counts{display:flex;flex-direction:column;gap:.5rem;border-top:1px solid #30404e;padding-top:12px}
 .buttons{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
@@ -29,6 +29,10 @@ button{padding:.85em;border-radius:10px;cursor:pointer;border:1px solid #395167;
 button:hover,button:focus-visible{border-color:var(--mint)}
 footer{margin:0 3vw 14px}
 a{color:var(--mint)}
+#connection{color:var(--mint);font-size:.7rem}
+#counts .line{font-size:1.12rem;font-weight:650;letter-spacing:-.01em;text-transform:capitalize}
+#counts .line span{font-size:1rem}
+body.panel #connection{font-size:.63rem;letter-spacing:.06em}
 body.panel main{display:block;padding:10px}body.panel section,body.panel header small,body.panel footer span{display:none}
 body.panel aside{min-height:75vh}
 @media(max-width:740px){main{grid-template-columns:1fr;gap:10px}aside{gap:9px}#video{max-height:47vh}header{padding:10px 3vw}}
@@ -36,7 +40,10 @@ body.panel aside{min-height:75vh}
 </style>
 </head>
 <body>
-<header><strong>RoadGuard <em>AI</em></strong><small>Local camera &nbsp; / &nbsp; Experimental preview</small><span id="connection" class="tag">Connecting</span></header>
+<header><strong><svg width="31" height="31" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<path d="M20 2 36 8v10q0 13-16 20Q4 31 4 18V8Z" fill="#56EDC3"/>
+<path d="M16 9h8l7 17-11 7-11-7Z" fill="#0B2632"/>
+<path d="M20 11v4m0 3v5m0 3v6" stroke="#72F8D1" stroke-width="2.1"/></svg>RoadGuard <em>AI</em></strong><small>Local camera &nbsp; / &nbsp; Experimental preview</small><span id="connection" class="tag" role="status">Connecting</span></header>
 <main>
 <section><img id="video" alt="Road camera with square pothole annotations" hidden><div id="message">Waiting for camera</div></section>
 <aside>
@@ -49,7 +56,7 @@ body.panel aside{min-height:75vh}
 <small id="sound">Enable sound while parked.</small>
 </aside>
 </main>
-<footer><span>Experimental estimates only. Keep your attention on the road.</span><a id="mode" href="?panel=1">Side panel only</a></footer>
+<footer><span>Experimental estimates only. Review while parked.</span><a id="mode" href="?panel=1">Side panel only</a></footer>
 <script>
 const byId = id => document.getElementById(id);
 const video = byId('video'), audio = new Audio();

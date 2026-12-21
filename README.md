@@ -4,7 +4,7 @@
 
 RoadGuard AI checks that a camera can see a road, finds potholes on the visible road surface and shows **one square per detected pothole**. The same Python pipeline handles photos, video, a USB webcam or a compatible network dashcam.
 
-**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Play the warning and download the annotated image or CSV. The road in the sample has no clear lane boundaries, so the labels show size alone.
+**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Choose **Hazardous** to isolate the largest candidates or **Original** to compare the unmarked photo. Download the selected view or the full CSV. Open **Dashcam** to play a 50 m example. The road in the sample has no clear lane boundaries, so the labels show size alone.
 
 ![RoadGuard AI local display showing a recorded road, colour-coded squares and a side panel](docs/dashcam-preview.png)
 
@@ -18,7 +18,7 @@ RoadGuard AI checks that a camera can see a road, finds potholes on the visible 
 | Missing road evidence | Shows “This is not a picture or video of a road.” Uploaded video is checked frame by frame. |
 | Small, medium or large apparent area | Shows **minor**, **moderate** or **hazardous** above the square. No confidence percentages appear in results. |
 | Two clear lane markings beside the pothole | Adds **inside lane** or **outside lane**. Gaps, one-sided markings and ambiguous boundaries suppress the lane label. |
-| Repeated detection in video | Plays a local warning such as “Potholes ahead. Moderate.” A verified camera setup enables estimated metres within its measured range. |
+| Repeated detection in video | Plays a local warning such as “Potholes ahead. Moderate.” With camera calibration, the distance comes before the severity, as in “Potholes ahead. 50 meters. Hazardous.” |
 | Compatible camera and display | The local bridge provides a camera view, a compact side panel and JSON, JPEG and WAV endpoints. |
 
 **Research prototype.** The camera and model can miss hazards or raise false alarms. Apparent size varies with distance. The software cannot determine a pothole’s depth, a safe route or whether a driver has time to react. Use recordings or a parked test setup. This project does not control a vehicle.
@@ -112,4 +112,5 @@ These historical detector-only timings use a fixed synthetic 720p frame. They ex
 ## Sources and acknowledgements
 
 - The [YOLOP 320 × 320 ONNX model](https://github.com/hustvl/YOLOP/blob/8d8f68df318c71f01d6f813c024df646c7d1978f/weights/yolop-320-320.onnx) is provided by the Hust Visual Learning Team under the [MIT license](docs/YOLOP-LICENSE.txt).
-- The [offline speech generator](tools/build_voice.py) uses FFmpeg with Flite and the CMU SLT voice. The application plays pre-rendered phrases without sending camera data to a speech service.
+- The [offline voice alerts](docs/voice.md) use Charvi from Oomni Mithi v1 Edge. A short pause separates location and severity. Camera data stays out of the speech generator.
+- [Inter Bold](assets/fonts/OFL.txt) provides the local display font and the high-contrast [image labels](src/annotations.py). For small photos the app renders annotations at higher resolution. CSV coordinates always refer to the original image.

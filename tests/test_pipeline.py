@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from dashcam import Dashboard
-from src.alerts import Alerts, announcement, priority, voice_pcm, wav_bytes
+from src.alerts import RATE, Alerts, announcement, clip, priority, voice_pcm, wav_bytes
+from src.annotations import PALETTE, overlap, positions
 from src.pipeline import SAMPLE, Analysis, Pothole, RoadGuard, annotate
 from src.road_scene import Scene, model_path
 from src.roi_severity import Calibration, lane_for, marked_rows, size_for, square_box
@@ -88,15 +89,57 @@ def test_filtered_before_display_and_distance_uses_original_edge():
     assert not engine.analyze(frame).road
 
 
-def test_plain_square_and_text_only(monkeypatch):
-    frame = np.zeros((360, 640, 3), np.uint8)
-    boxes, labels = [], []
-    monkeypatch.setattr(cv2, "rectangle", lambda im, p1, p2, *args: boxes.append((p1, p2)))
-    monkeypatch.setattr(cv2, "putText", lambda im, text, pos, *args: labels.append((text, pos)))
+def test_square_and_label_only():
+    frame = np.full((360, 640, 3), 110, np.uint8)
     hole = Pothole((200, 200, 260, 260), "moderate", "inside lane", 14)
-    assert not annotate(frame, [hole]).any()
-    assert boxes == [((200, 200), (260, 260))]
-    assert labels and all(text == "moderate | inside lane" and pos[1] < 200 for text, pos in labels)
+    painted = annotate(frame, [hole])
+    assert (frame == 110).all()
+    assert (painted[205:255, 205:255] == 110).all()
+    _, (x, y), glyphs = next(positions([hole], 640, 360))
+    assert y + glyphs.height <= 200 and len(np.unique(np.asarray(glyphs)[:, :, 3])) > 2
+    expected = bytes.fromhex(PALETTE["moderate"][1:])
+    assert bytes(painted[200, 220, ::-1]) == expected
+    assert bytes(painted[230, 260, ::-1]) == expected
+    diff = np.any(frame != painted, axis=2)
+    assert diff[y : y + glyphs.height, x : x + glyphs.width].any()
+    diff[y : y + glyphs.height, x : x + glyphs.width] = False
+    diff[199:262, 199:262] = False
+    assert not diff.any()
+
+
+def test_clustered_labels_and_edge_clamping():
+    holes = [Pothole((i, 200, i + 21, 221), "minor") for i in (0, 260, 282, 304, 618)]
+    rects = []
+    for _, (x, y), layer in positions(holes, 640, 360):
+        assert x >= 0 and y >= 0 and x + layer.width <= 640 and y + layer.height < 200
+        rect = (x, y, x + layer.width, y + layer.height)
+        assert not any(overlap(rect, other) for other in rects)
+        rects.append(rect)
+    assert len(rects) == len(holes)
+
+
+def test_photo_scale_preserves_geometry_and_keeps_all_labels():
+    frame = np.zeros((360, 640, 3), np.uint8)
+    hole = Pothole((80, 180, 130, 230), "hazardous")
+    enlarged = annotate(frame, [hole], scale=3)
+    assert enlarged.shape == (1080, 1920, 3)
+    assert tuple(enlarged[180 * 3, 100 * 3]) == (95, 81, 255)
+    assert hole.box == (80, 180, 130, 230)
+    assert np.array_equal(annotate(frame, []), frame)
+
+
+def test_voice_order_and_pace():
+    warning = Pothole((0, 0, 30, 30), "hazardous", meters=50)
+    assert announcement(warning) == "Potholes ahead. 50 meters. Hazardous."
+    pcm = voice_pcm(warning)
+    assert 3.5 < len(pcm) / (2 * RATE) < 5
+    assert 0 < pcm.index(clip("intro")) < pcm.index(clip(50)) < pcm.index(clip("hazardous"))
+    for level in PALETTE:
+        plain = Pothole(warning.box, level)
+        pcm = voice_pcm(plain)
+        assert len(pcm) / (2 * RATE) > 2
+        assert pcm.index(clip("intro")) < pcm.index(clip(level))
+        assert "meters" not in announcement(plain)
 
 
 def test_alert_confirmation_cooldown_priority_and_audio():
@@ -109,11 +152,15 @@ def test_alert_confirmation_cooldown_priority_and_audio():
     assert alerts.update([small], 0.1) is None
     assert alerts.update([small], 0.2) == small
     assert alerts.update([small], 1.4) is None
-    assert alerts.update([large], 2.6) == large
-    assert alerts.update([large], 3) is None
+    finish = 0.2 + len(voice_pcm(small)) / (2 * RATE)
+    # A longer spoken line must finish before escalation. The 200 ms tail
+    # prevents two warnings from running together.
+    assert alerts.update([large], finish - 0.05) is None
+    assert alerts.update([large], finish + 0.21) == large
+    assert alerts.update([large], finish + 0.50) is None
     assert alerts.update([], 8) is None and alerts.update([large], 9) is None
     assert "meters" not in announcement(small)
-    assert announcement(large) == "Potholes ahead. Hazardous. About 12 meters."
+    assert announcement(large) == "Potholes ahead. 12 meters. Hazardous."
     assert wav_bytes(voice_pcm(large)).startswith(b"RIFF")
     for m in range(2, 61):
         assert len(voice_pcm(Pothole(small.box, "moderate", meters=m))) > 30000

@@ -12,3 +12,5 @@ models/*.pt
 roadguard-sample.jpg
 camera.json
 .env
+
+voice-work/

@@ -3,16 +3,15 @@
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import cv2
 import numpy as np
 
+from .annotations import annotate
 from .detector import RoadHazardDetector
 from .road_scene import RoadSceneModel
 from .roi_severity import Calibration, lane_for, marked_rows, size_for, square_box
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = next((ROOT / "assets" / "test_images").glob("*.webp"))
-COLORS = {"minor": (199, 231, 62), "moderate": (30, 194, 255), "hazardous": (87, 81, 255)}
 
 
 @dataclass(frozen=True)
@@ -43,45 +42,6 @@ def nested(a, b):
     u1, v1, u2, v2 = b
     overlap = max(0, min(x2, u2) - max(x1, u1)) * max(0, min(y2, v2) - max(y1, v1))
     return overlap > 0.84 * min((x2 - x1) * (y2 - y1), (u2 - u1) * (v2 - v1))
-
-
-def annotate(frame, holes):
-    output = frame.copy()
-    w = frame.shape[1]
-    weight = max(1, round(w / 620))
-    font = cv2.FONT_HERSHEY_SIMPLEX
-    taken = []
-    for hole in holes:
-        x1, y1, x2, y2 = hole.box
-        cv2.rectangle(output, (x1, y1), (x2, y2), COLORS[hole.severity], weight, cv2.LINE_AA)
-    for hole in sorted(holes, key=lambda o: o.box[1]):
-        x1, y1, x2, _ = hole.box
-        text = hole.label
-        scale = max(0.34, min(w / 1550, 1.2))
-        tw = cv2.getTextSize(text, font, scale, weight)[0][0]
-        scale *= min(1, (w - 5) / max(1, tw))
-        (tw, th), baseline = cv2.getTextSize(text, font, scale, weight)
-        base_x = (x1 + x2 - tw) // 2
-        base_y = max(th + 2, y1 - baseline - 2)
-        choices = []
-        for rise in range(5):
-            y = base_y - rise * (th + baseline + 3)
-            if y < th + 1:
-                continue
-            for shift in (0, -tw // 3, tw // 3):
-                x = max(2, min(w - tw - 2, base_x + shift))
-                rect = (x - 2, y - th - 2, x + tw + 2, y + baseline + 1)
-                overlap = sum(
-                    max(0, min(rect[2], r) - max(rect[0], l))
-                    * max(0, min(rect[3], b) - max(rect[1], t))
-                    for l, t, r, b in taken
-                )
-                choices.append((overlap, rise, abs(shift), x, y, rect))
-        _, _, _, x, y, rect = min(choices)
-        taken.append(rect)
-        cv2.putText(output, text, (x, y), font, scale, (14, 18, 22), weight + 2, cv2.LINE_AA)
-        cv2.putText(output, text, (x, y), font, scale, COLORS[hole.severity], weight, cv2.LINE_AA)
-    return output
 
 
 class RoadGuard:

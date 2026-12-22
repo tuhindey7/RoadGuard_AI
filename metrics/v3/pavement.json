@@ -1,0 +1,10 @@
+{
+  "train_road_views": 1900,
+  "train_background_views": 1098,
+  "val_road_views": 513,
+  "val_background_views": 368,
+  "val_road_passed": 501,
+  "val_background_passed": 0,
+  "threshold": 3.0,
+  "sha256": "183c2a61afa05ea3ebbb5631f6eccb586bcde6479c93d5e6f85eaef872d7d2f5"
+}

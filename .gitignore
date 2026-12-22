@@ -14,3 +14,12 @@ camera.json
 .env
 
 voice-work/
+
+# Local training inputs, outputs and environments
+.venv-train/
+.venv-gpu/
+gpu-work/
+runs/
+datasets/
+*.pt
+*.onnx.data

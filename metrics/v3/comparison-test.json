@@ -1,0 +1,880 @@
+{
+  "v2": {
+    "metadata": {
+      "model_sha256": "c53f1c719833a89028bcdc09bd6b796e72e47a72aa4f4ff364f9b0a365e4e478",
+      "layout": "v2",
+      "size": 768,
+      "scene_sha256": "86d6e8b6dfdef195c061e9bcad82d9487bb5ee1ac4a1cf9a3dc4736657a07369",
+      "split": "test",
+      "zoom": false,
+      "min_score": 0.005,
+      "dataset": "206774fbd489c47d18b6cca38ca897efd5ddf06600fe5240b9eb8380f95248bd"
+    },
+    "pipeline": {
+      "all": {
+        "frames": 396,
+        "objects": 712,
+        "tp": 190,
+        "fp": 173,
+        "fn": 522,
+        "precision": 0.5234159779614325,
+        "recall": 0.26685393258426965,
+        "f1": 0.35348837209302325,
+        "threshold": 0.2,
+        "ap50": 0.21099465004662257,
+        "ap50_95": 0.0939294504084861,
+        "fp_per_frame": 0.43686868686868685,
+        "negative_frames": 95,
+        "negative_frames_with_fp": 5,
+        "road_rejections": 87,
+        "objects_in_rejected_frames": 194,
+        "by_size": {
+          "minor": {
+            "objects": 56,
+            "tp": 13,
+            "recall": 0.23214285714285715
+          },
+          "moderate": {
+            "objects": 281,
+            "tp": 81,
+            "recall": 0.28825622775800713
+          },
+          "hazardous": {
+            "objects": 375,
+            "tp": 96,
+            "recall": 0.256
+          }
+        }
+      },
+      "dashcam": {
+        "frames": 33,
+        "objects": 53,
+        "tp": 1,
+        "fp": 8,
+        "fn": 52,
+        "precision": 0.1111111111111111,
+        "recall": 0.018867924528301886,
+        "f1": 0.03225806451612903,
+        "threshold": 0.2,
+        "ap50": 0.015151515151515152,
+        "ap50_95": 0.009338433843384338,
+        "fp_per_frame": 0.24242424242424243,
+        "negative_frames": 2,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 10,
+        "objects_in_rejected_frames": 16,
+        "by_size": {
+          "minor": {
+            "objects": 3,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 16,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "hazardous": {
+            "objects": 34,
+            "tp": 1,
+            "recall": 0.029411764705882353
+          }
+        }
+      },
+      "mwpd": {
+        "frames": 46,
+        "objects": 138,
+        "tp": 13,
+        "fp": 21,
+        "fn": 125,
+        "precision": 0.38235294117647056,
+        "recall": 0.09420289855072464,
+        "f1": 0.1511627906976744,
+        "threshold": 0.2,
+        "ap50": 0.07391741921444892,
+        "ap50_95": 0.030748074807480746,
+        "fp_per_frame": 0.45652173913043476,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 34,
+        "objects_in_rejected_frames": 89,
+        "by_size": {
+          "minor": {
+            "objects": 1,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 48,
+            "tp": 3,
+            "recall": 0.0625
+          },
+          "hazardous": {
+            "objects": 89,
+            "tp": 10,
+            "recall": 0.11235955056179775
+          }
+        }
+      },
+      "rddindia": {
+        "frames": 157,
+        "objects": 343,
+        "tp": 152,
+        "fp": 120,
+        "fn": 191,
+        "precision": 0.5588235294117647,
+        "recall": 0.44314868804664725,
+        "f1": 0.4943089430894309,
+        "threshold": 0.2,
+        "ap50": 0.3690710538647516,
+        "ap50_95": 0.16557544166413662,
+        "fp_per_frame": 0.7643312101910829,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 1,
+        "objects_in_rejected_frames": 2,
+        "by_size": {
+          "minor": {
+            "objects": 10,
+            "tp": 6,
+            "recall": 0.6
+          },
+          "moderate": {
+            "objects": 152,
+            "tp": 68,
+            "recall": 0.4473684210526316
+          },
+          "hazardous": {
+            "objects": 181,
+            "tp": 78,
+            "recall": 0.430939226519337
+          }
+        }
+      },
+      "road-damage": {
+        "frames": 129,
+        "objects": 62,
+        "tp": 8,
+        "fp": 7,
+        "fn": 54,
+        "precision": 0.5333333333333333,
+        "recall": 0.12903225806451613,
+        "f1": 0.2077922077922078,
+        "threshold": 0.2,
+        "ap50": 0.13882770790765583,
+        "ap50_95": 0.05010579451639628,
+        "fp_per_frame": 0.05426356589147287,
+        "negative_frames": 93,
+        "negative_frames_with_fp": 5,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 4,
+        "by_size": {
+          "minor": {
+            "objects": 35,
+            "tp": 5,
+            "recall": 0.14285714285714285
+          },
+          "moderate": {
+            "objects": 27,
+            "tp": 3,
+            "recall": 0.1111111111111111
+          },
+          "hazardous": {
+            "objects": 0,
+            "tp": 0,
+            "recall": null
+          }
+        }
+      },
+      "seg": {
+        "frames": 31,
+        "objects": 116,
+        "tp": 16,
+        "fp": 17,
+        "fn": 100,
+        "precision": 0.48484848484848486,
+        "recall": 0.13793103448275862,
+        "f1": 0.21476510067114093,
+        "threshold": 0.2,
+        "ap50": 0.11764967705561766,
+        "ap50_95": 0.07275378087259275,
+        "fp_per_frame": 0.5483870967741935,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 83,
+        "by_size": {
+          "minor": {
+            "objects": 7,
+            "tp": 2,
+            "recall": 0.2857142857142857
+          },
+          "moderate": {
+            "objects": 38,
+            "tp": 7,
+            "recall": 0.18421052631578946
+          },
+          "hazardous": {
+            "objects": 71,
+            "tp": 7,
+            "recall": 0.09859154929577464
+          }
+        }
+      }
+    },
+    "detector": {
+      "all": {
+        "frames": 396,
+        "objects": 712,
+        "tp": 368,
+        "fp": 392,
+        "fn": 344,
+        "precision": 0.4842105263157895,
+        "recall": 0.5168539325842697,
+        "f1": 0.5,
+        "threshold": 0.2,
+        "ap50": 0.43443209093284635,
+        "ap50_95": 0.2027407285079918,
+        "fp_per_frame": 0.98989898989899,
+        "negative_frames": 95,
+        "negative_frames_with_fp": 6,
+        "road_rejections": 87,
+        "objects_in_rejected_frames": 194,
+        "by_size": {
+          "minor": {
+            "objects": 56,
+            "tp": 16,
+            "recall": 0.2857142857142857
+          },
+          "moderate": {
+            "objects": 281,
+            "tp": 138,
+            "recall": 0.49110320284697506
+          },
+          "hazardous": {
+            "objects": 375,
+            "tp": 214,
+            "recall": 0.5706666666666667
+          }
+        }
+      },
+      "dashcam": {
+        "frames": 33,
+        "objects": 53,
+        "tp": 3,
+        "fp": 14,
+        "fn": 50,
+        "precision": 0.17647058823529413,
+        "recall": 0.05660377358490566,
+        "f1": 0.08571428571428572,
+        "threshold": 0.2,
+        "ap50": 0.03396298276444186,
+        "ap50_95": 0.021049702102180413,
+        "fp_per_frame": 0.42424242424242425,
+        "negative_frames": 2,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 10,
+        "objects_in_rejected_frames": 16,
+        "by_size": {
+          "minor": {
+            "objects": 3,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 16,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "hazardous": {
+            "objects": 34,
+            "tp": 3,
+            "recall": 0.08823529411764706
+          }
+        }
+      },
+      "mwpd": {
+        "frames": 46,
+        "objects": 138,
+        "tp": 91,
+        "fp": 157,
+        "fn": 47,
+        "precision": 0.36693548387096775,
+        "recall": 0.6594202898550725,
+        "f1": 0.47150259067357514,
+        "threshold": 0.2,
+        "ap50": 0.508056783956097,
+        "ap50_95": 0.2315250138825121,
+        "fp_per_frame": 3.4130434782608696,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 34,
+        "objects_in_rejected_frames": 89,
+        "by_size": {
+          "minor": {
+            "objects": 1,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 48,
+            "tp": 30,
+            "recall": 0.625
+          },
+          "hazardous": {
+            "objects": 89,
+            "tp": 61,
+            "recall": 0.6853932584269663
+          }
+        }
+      },
+      "rddindia": {
+        "frames": 157,
+        "objects": 343,
+        "tp": 170,
+        "fp": 151,
+        "fn": 173,
+        "precision": 0.5295950155763239,
+        "recall": 0.4956268221574344,
+        "f1": 0.5120481927710844,
+        "threshold": 0.2,
+        "ap50": 0.4470190514005708,
+        "ap50_95": 0.19650847478385677,
+        "fp_per_frame": 0.9617834394904459,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 1,
+        "objects_in_rejected_frames": 2,
+        "by_size": {
+          "minor": {
+            "objects": 10,
+            "tp": 6,
+            "recall": 0.6
+          },
+          "moderate": {
+            "objects": 152,
+            "tp": 73,
+            "recall": 0.48026315789473684
+          },
+          "hazardous": {
+            "objects": 181,
+            "tp": 91,
+            "recall": 0.5027624309392266
+          }
+        }
+      },
+      "road-damage": {
+        "frames": 129,
+        "objects": 62,
+        "tp": 8,
+        "fp": 9,
+        "fn": 54,
+        "precision": 0.47058823529411764,
+        "recall": 0.12903225806451613,
+        "f1": 0.20253164556962025,
+        "threshold": 0.2,
+        "ap50": 0.13130707844512934,
+        "ap50_95": 0.045466918191565994,
+        "fp_per_frame": 0.06976744186046512,
+        "negative_frames": 93,
+        "negative_frames_with_fp": 6,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 4,
+        "by_size": {
+          "minor": {
+            "objects": 35,
+            "tp": 5,
+            "recall": 0.14285714285714285
+          },
+          "moderate": {
+            "objects": 27,
+            "tp": 3,
+            "recall": 0.1111111111111111
+          },
+          "hazardous": {
+            "objects": 0,
+            "tp": 0,
+            "recall": null
+          }
+        }
+      },
+      "seg": {
+        "frames": 31,
+        "objects": 116,
+        "tp": 96,
+        "fp": 61,
+        "fn": 20,
+        "precision": 0.6114649681528662,
+        "recall": 0.8275862068965517,
+        "f1": 0.7032967032967034,
+        "threshold": 0.2,
+        "ap50": 0.7968017355084036,
+        "ap50_95": 0.47046744606884666,
+        "fp_per_frame": 1.967741935483871,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 83,
+        "by_size": {
+          "minor": {
+            "objects": 7,
+            "tp": 5,
+            "recall": 0.7142857142857143
+          },
+          "moderate": {
+            "objects": 38,
+            "tp": 32,
+            "recall": 0.8421052631578947
+          },
+          "hazardous": {
+            "objects": 71,
+            "tp": 59,
+            "recall": 0.8309859154929577
+          }
+        }
+      }
+    }
+  },
+  "v3": {
+    "metadata": {
+      "model_sha256": "3a0db2a87f6f4af9aee3808eeea086c6a17d485709f81f22819b3cd6f1c4c74f",
+      "layout": "xywh",
+      "size": 672,
+      "scene_sha256": "86d6e8b6dfdef195c061e9bcad82d9487bb5ee1ac4a1cf9a3dc4736657a07369",
+      "split": "test",
+      "zoom": false,
+      "min_score": 0.005,
+      "dataset": "206774fbd489c47d18b6cca38ca897efd5ddf06600fe5240b9eb8380f95248bd"
+    },
+    "pipeline": {
+      "all": {
+        "frames": 396,
+        "objects": 712,
+        "tp": 228,
+        "fp": 202,
+        "fn": 484,
+        "precision": 0.5302325581395348,
+        "recall": 0.3202247191011236,
+        "f1": 0.39929947460595444,
+        "threshold": 0.15,
+        "ap50": 0.2625202092784969,
+        "ap50_95": 0.09453986233664555,
+        "fp_per_frame": 0.51010101010101,
+        "negative_frames": 95,
+        "negative_frames_with_fp": 8,
+        "road_rejections": 87,
+        "objects_in_rejected_frames": 194,
+        "by_size": {
+          "minor": {
+            "objects": 56,
+            "tp": 18,
+            "recall": 0.32142857142857145
+          },
+          "moderate": {
+            "objects": 281,
+            "tp": 100,
+            "recall": 0.35587188612099646
+          },
+          "hazardous": {
+            "objects": 375,
+            "tp": 110,
+            "recall": 0.29333333333333333
+          }
+        }
+      },
+      "dashcam": {
+        "frames": 33,
+        "objects": 53,
+        "tp": 11,
+        "fp": 22,
+        "fn": 42,
+        "precision": 0.3333333333333333,
+        "recall": 0.20754716981132076,
+        "f1": 0.2558139534883721,
+        "threshold": 0.15,
+        "ap50": 0.12968172087632332,
+        "ap50_95": 0.05336348153411176,
+        "fp_per_frame": 0.6666666666666666,
+        "negative_frames": 2,
+        "negative_frames_with_fp": 1,
+        "road_rejections": 10,
+        "objects_in_rejected_frames": 16,
+        "by_size": {
+          "minor": {
+            "objects": 3,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 16,
+            "tp": 4,
+            "recall": 0.25
+          },
+          "hazardous": {
+            "objects": 34,
+            "tp": 7,
+            "recall": 0.20588235294117646
+          }
+        }
+      },
+      "mwpd": {
+        "frames": 46,
+        "objects": 138,
+        "tp": 13,
+        "fp": 8,
+        "fn": 125,
+        "precision": 0.6190476190476191,
+        "recall": 0.09420289855072464,
+        "f1": 0.16352201257861634,
+        "threshold": 0.15,
+        "ap50": 0.07823533584885582,
+        "ap50_95": 0.03082070029663065,
+        "fp_per_frame": 0.17391304347826086,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 34,
+        "objects_in_rejected_frames": 89,
+        "by_size": {
+          "minor": {
+            "objects": 1,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 48,
+            "tp": 4,
+            "recall": 0.08333333333333333
+          },
+          "hazardous": {
+            "objects": 89,
+            "tp": 9,
+            "recall": 0.10112359550561797
+          }
+        }
+      },
+      "rddindia": {
+        "frames": 157,
+        "objects": 343,
+        "tp": 172,
+        "fp": 143,
+        "fn": 171,
+        "precision": 0.546031746031746,
+        "recall": 0.5014577259475219,
+        "f1": 0.5227963525835866,
+        "threshold": 0.15,
+        "ap50": 0.41680463224146747,
+        "ap50_95": 0.15369092813195812,
+        "fp_per_frame": 0.910828025477707,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 1,
+        "objects_in_rejected_frames": 2,
+        "by_size": {
+          "minor": {
+            "objects": 10,
+            "tp": 6,
+            "recall": 0.6
+          },
+          "moderate": {
+            "objects": 152,
+            "tp": 82,
+            "recall": 0.5394736842105263
+          },
+          "hazardous": {
+            "objects": 181,
+            "tp": 84,
+            "recall": 0.46408839779005523
+          }
+        }
+      },
+      "road-damage": {
+        "frames": 129,
+        "objects": 62,
+        "tp": 16,
+        "fp": 17,
+        "fn": 46,
+        "precision": 0.48484848484848486,
+        "recall": 0.25806451612903225,
+        "f1": 0.3368421052631579,
+        "threshold": 0.15,
+        "ap50": 0.2460448006280827,
+        "ap50_95": 0.08418999522346556,
+        "fp_per_frame": 0.13178294573643412,
+        "negative_frames": 93,
+        "negative_frames_with_fp": 7,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 4,
+        "by_size": {
+          "minor": {
+            "objects": 35,
+            "tp": 11,
+            "recall": 0.3142857142857143
+          },
+          "moderate": {
+            "objects": 27,
+            "tp": 5,
+            "recall": 0.18518518518518517
+          },
+          "hazardous": {
+            "objects": 0,
+            "tp": 0,
+            "recall": null
+          }
+        }
+      },
+      "seg": {
+        "frames": 31,
+        "objects": 116,
+        "tp": 16,
+        "fp": 12,
+        "fn": 100,
+        "precision": 0.5714285714285714,
+        "recall": 0.13793103448275862,
+        "f1": 0.2222222222222222,
+        "threshold": 0.15,
+        "ap50": 0.12657148498732657,
+        "ap50_95": 0.04332662112365083,
+        "fp_per_frame": 0.3870967741935484,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 83,
+        "by_size": {
+          "minor": {
+            "objects": 7,
+            "tp": 1,
+            "recall": 0.14285714285714285
+          },
+          "moderate": {
+            "objects": 38,
+            "tp": 5,
+            "recall": 0.13157894736842105
+          },
+          "hazardous": {
+            "objects": 71,
+            "tp": 10,
+            "recall": 0.14084507042253522
+          }
+        }
+      }
+    },
+    "detector": {
+      "all": {
+        "frames": 396,
+        "objects": 712,
+        "tp": 416,
+        "fp": 366,
+        "fn": 296,
+        "precision": 0.5319693094629157,
+        "recall": 0.5842696629213483,
+        "f1": 0.5568942436412316,
+        "threshold": 0.15,
+        "ap50": 0.5262294054812825,
+        "ap50_95": 0.20767462138899134,
+        "fp_per_frame": 0.9242424242424242,
+        "negative_frames": 95,
+        "negative_frames_with_fp": 12,
+        "road_rejections": 87,
+        "objects_in_rejected_frames": 194,
+        "by_size": {
+          "minor": {
+            "objects": 56,
+            "tp": 20,
+            "recall": 0.35714285714285715
+          },
+          "moderate": {
+            "objects": 281,
+            "tp": 164,
+            "recall": 0.5836298932384342
+          },
+          "hazardous": {
+            "objects": 375,
+            "tp": 232,
+            "recall": 0.6186666666666667
+          }
+        }
+      },
+      "dashcam": {
+        "frames": 33,
+        "objects": 53,
+        "tp": 16,
+        "fp": 34,
+        "fn": 37,
+        "precision": 0.32,
+        "recall": 0.3018867924528302,
+        "f1": 0.3106796116504854,
+        "threshold": 0.15,
+        "ap50": 0.22164892807599904,
+        "ap50_95": 0.09244554861445306,
+        "fp_per_frame": 1.0303030303030303,
+        "negative_frames": 2,
+        "negative_frames_with_fp": 1,
+        "road_rejections": 10,
+        "objects_in_rejected_frames": 16,
+        "by_size": {
+          "minor": {
+            "objects": 3,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 16,
+            "tp": 5,
+            "recall": 0.3125
+          },
+          "hazardous": {
+            "objects": 34,
+            "tp": 11,
+            "recall": 0.3235294117647059
+          }
+        }
+      },
+      "mwpd": {
+        "frames": 46,
+        "objects": 138,
+        "tp": 101,
+        "fp": 70,
+        "fn": 37,
+        "precision": 0.5906432748538012,
+        "recall": 0.7318840579710145,
+        "f1": 0.6537216828478964,
+        "threshold": 0.15,
+        "ap50": 0.6814460530899076,
+        "ap50_95": 0.32638835442430325,
+        "fp_per_frame": 1.5217391304347827,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 34,
+        "objects_in_rejected_frames": 89,
+        "by_size": {
+          "minor": {
+            "objects": 1,
+            "tp": 0,
+            "recall": 0.0
+          },
+          "moderate": {
+            "objects": 48,
+            "tp": 33,
+            "recall": 0.6875
+          },
+          "hazardous": {
+            "objects": 89,
+            "tp": 68,
+            "recall": 0.7640449438202247
+          }
+        }
+      },
+      "rddindia": {
+        "frames": 157,
+        "objects": 343,
+        "tp": 189,
+        "fp": 187,
+        "fn": 154,
+        "precision": 0.5026595744680851,
+        "recall": 0.5510204081632653,
+        "f1": 0.5257301808066759,
+        "threshold": 0.15,
+        "ap50": 0.4728554367642735,
+        "ap50_95": 0.17467611867248187,
+        "fp_per_frame": 1.1910828025477707,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 1,
+        "objects_in_rejected_frames": 2,
+        "by_size": {
+          "minor": {
+            "objects": 10,
+            "tp": 7,
+            "recall": 0.7
+          },
+          "moderate": {
+            "objects": 152,
+            "tp": 88,
+            "recall": 0.5789473684210527
+          },
+          "hazardous": {
+            "objects": 181,
+            "tp": 94,
+            "recall": 0.5193370165745856
+          }
+        }
+      },
+      "road-damage": {
+        "frames": 129,
+        "objects": 62,
+        "tp": 19,
+        "fp": 24,
+        "fn": 43,
+        "precision": 0.4418604651162791,
+        "recall": 0.3064516129032258,
+        "f1": 0.3619047619047619,
+        "threshold": 0.15,
+        "ap50": 0.2790732767954,
+        "ap50_95": 0.09661335799518006,
+        "fp_per_frame": 0.18604651162790697,
+        "negative_frames": 93,
+        "negative_frames_with_fp": 11,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 4,
+        "by_size": {
+          "minor": {
+            "objects": 35,
+            "tp": 12,
+            "recall": 0.34285714285714286
+          },
+          "moderate": {
+            "objects": 27,
+            "tp": 7,
+            "recall": 0.25925925925925924
+          },
+          "hazardous": {
+            "objects": 0,
+            "tp": 0,
+            "recall": null
+          }
+        }
+      },
+      "seg": {
+        "frames": 31,
+        "objects": 116,
+        "tp": 91,
+        "fp": 51,
+        "fn": 25,
+        "precision": 0.6408450704225352,
+        "recall": 0.7844827586206896,
+        "f1": 0.7054263565891473,
+        "threshold": 0.15,
+        "ap50": 0.7349816348811304,
+        "ap50_95": 0.2799995392017879,
+        "fp_per_frame": 1.6451612903225807,
+        "negative_frames": 0,
+        "negative_frames_with_fp": 0,
+        "road_rejections": 21,
+        "objects_in_rejected_frames": 83,
+        "by_size": {
+          "minor": {
+            "objects": 7,
+            "tp": 1,
+            "recall": 0.14285714285714285
+          },
+          "moderate": {
+            "objects": 38,
+            "tp": 31,
+            "recall": 0.8157894736842105
+          },
+          "hazardous": {
+            "objects": 71,
+            "tp": 59,
+            "recall": 0.8309859154929577
+          }
+        }
+      }
+    }
+  },
+  "matched_annotations": {
+    "both": 164,
+    "v2_only": 26,
+    "v3_only": 64,
+    "neither": 458
+  }
+}

@@ -37,6 +37,23 @@ def test_each_filter_reuses_the_same_source_and_correct_boxes():
     assert list(photo_data(raw, mime, width, height, [])["views"]) == ["Original"]
 
 
+def test_all_severity_filters_have_their_own_marker():
+    raw = SAMPLE.read_bytes()
+    frame, mime = read_photo(raw)
+    height, width = frame.shape[:2]
+    holes = [
+        Pothole((30, 260, 130, 360), "hazardous"),
+        Pothole((250, 210, 290, 250), "moderate"),
+        Pothole((350, 170, 365, 185), "minor"),
+    ]
+    data = photo_data(raw, mime, width, height, holes)
+    views = data["views"]
+    assert list(views) == ["All", "Hazardous", "Moderate", "Minor", "Original"]
+    for hole in holes:
+        marker, = views[hole.severity.capitalize()]["marks"]
+        assert marker["box"] == tuple(coord * data["scale"] for coord in hole.box)
+
+
 def test_upload_corruption_animation_and_size_limit():
     for buf in (b"", b"<svg></svg>", bytes(20_000_001)):
         with pytest.raises(ValueError):

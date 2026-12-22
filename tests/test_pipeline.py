@@ -11,6 +11,7 @@ import pytest
 from dashcam import Dashboard
 from src.alerts import RATE, Alerts, announcement, clip, priority, voice_pcm, wav_bytes
 from src.annotations import PALETTE, overlap, positions
+from src.models import selected_model
 from src.pipeline import SAMPLE, Analysis, Pothole, RoadGuard, annotate
 from src.road_scene import Scene, model_path
 from src.roi_severity import Calibration, lane_for, marked_rows, size_for, square_box
@@ -60,6 +61,7 @@ def test_calibration_interpolates_only_in_measured_interval():
 
 def test_filtered_before_display_and_distance_uses_original_edge():
     engine = RoadGuard.__new__(RoadGuard)
+    engine.model = selected_model()
     frame = np.zeros((360, 640, 3), np.uint8)
     surface = np.zeros((360, 640), bool)
     surface[180:] = True

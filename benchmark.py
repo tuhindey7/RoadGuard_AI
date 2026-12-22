@@ -17,7 +17,9 @@ def run_benchmark(runs: int = 10):
         engine.analyze(frame)
     elapsed = time.perf_counter() - start
     print(
-        engine.detector.backend, f"road check + detection + drawing, {frame.shape[1]}x{frame.shape[0]}"
+        engine.model.path.name,
+        engine.detector.backend,
+        f"road check + detection + drawing, {frame.shape[1]}x{frame.shape[0]}",
     )
     print(f"{1000 * elapsed / runs:.1f} ms per frame, {runs / elapsed:.2f} FPS")
 

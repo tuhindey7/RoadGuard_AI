@@ -10,6 +10,7 @@ import streamlit as st
 
 from src import ui
 from src.alerts import announcement, priority, voice_pcm, wav_bytes
+from src.models import selected_model
 from src.photo import photo_data, read_photo
 from src.pipeline import SAMPLE, Pothole, RoadGuard
 from src.road_scene import NO_ROAD
@@ -23,17 +24,23 @@ MOVIES = ["mp4", "mov", "avi", "mkv", "webm"]
 # Streamlit can keep resources alive while imported classes change on deploy.
 # Pass the implementation revision as an ordinary (hashed) argument to both
 # caches. Never reuse an engine or sample from a different pipeline version.
+MODEL = selected_model()
 REVISION = tuple(
-    (ui.HERE / name).stat().st_mtime_ns
-    for name in (
-        "pipeline.py",
-        "detector.py",
-        "road_scene.py",
-        "runtime.py",
-        "roi_severity.py",
-        "annotations.py",
-        "photo.py",
+    (path.name, path.stat().st_mtime_ns, path.stat().st_size)
+    for path in (
+        ui.HERE / "models.py",
+        ui.HERE / "pipeline.py",
+        ui.HERE / "detector.py",
+        ui.HERE / "pavement.py",
+        ui.HERE / "road_scene.py",
+        ui.HERE / "runtime.py",
+        ui.HERE / "roi_severity.py",
+        ui.HERE / "annotations.py",
+        ui.HERE / "photo.py",
+        MODEL.path,
+        MODEL.pavement,
     )
+    if path is not None
 )
 
 
@@ -45,14 +52,14 @@ def upload_limit(mb):
     )
 
 
-@st.cache_resource(max_entries=1, show_spinner="Preparing the two vision models…")
+@st.cache_resource(max_entries=1, show_spinner="Preparing the vision models…")
 def engine(revision):
     return RoadGuard()
 
 
 def scan_photo(raw, zoom, revision):
     frame, mime = read_photo(raw)
-    result = engine(revision).analyze(frame, zoom=zoom, render=False)
+    result = engine(revision).analyze(frame, zoom=zoom, render=False, photo=True)
     if not result.road:
         raise NotRoad(NO_ROAD)
     h, w = frame.shape[:2]
@@ -242,6 +249,7 @@ def review(mode):
                 )
         else:
             st.session_state.report = analyze_video(upload, voice)
+    st.session_state.report_model = MODEL.label
     st.rerun()
 
 
@@ -331,7 +339,10 @@ def main():
         display_image(report)
     elif mode == "Video":
         display_video(report)
-    ui.footer()
+    # A report already open during an upgrade still belongs to its original model.
+    ui.footer(
+        MODEL.label if report is None else st.session_state.get("report_model", "Earlier scan")
+    )
 
 
 if __name__ == "__main__":

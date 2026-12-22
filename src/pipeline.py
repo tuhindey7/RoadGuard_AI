@@ -1,16 +1,17 @@
 """The same decisions and annotations for photos, recorded clips and live frames."""
 
 from dataclasses import asdict, dataclass
-from pathlib import Path
+from functools import cached_property
 
 import numpy as np
 
 from .annotations import annotate
 from .detector import RoadHazardDetector
+from .models import ROOT, selected_model
+from .pavement import MIN_CLOSEUP_SCORE, CloseUp, PavementCheck
 from .road_scene import RoadSceneModel
 from .roi_severity import Calibration, lane_for, marked_rows, size_for, square_box
 
-ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = next((ROOT / "assets" / "test_images").glob("*.webp"))
 
 
@@ -44,29 +45,58 @@ def nested(a, b):
     return overlap > 0.84 * min((x2 - x1) * (y2 - y1), (u2 - u1) * (v2 - v1))
 
 
-class RoadGuard:
-    def __init__(self, prefer_gpu=True):
-        self.scene = RoadSceneModel(prefer_gpu)
-        self.detector = RoadHazardDetector(ROOT / "models" / "best_v2.onnx", prefer_gpu=prefer_gpu)
+def road_potholes(scene, detections):
+    """Keep scored rectangles for evaluation before making square display markers."""
+    if scene is None:
+        return []
+    if isinstance(scene, CloseUp):
+        # Bound the number of context crops for a cluttered photo.
+        detections = [d for d in detections[:24] if d["confidence"] >= MIN_CLOSEUP_SCORE]
+    kept = []
+    for det in detections:
+        box = det["bbox"]
+        if (
+            det["class_id"] == 1
+            and not any(nested(box, other["bbox"]) for other in kept)
+            and scene.on_road(box)
+        ):
+            kept.append(det)
+    return kept
 
-    def analyze(self, frame, calibration: Calibration | None = None, *, zoom=False, render=True):
+
+class RoadGuard:
+    def __init__(self, prefer_gpu=True, *, version=None):
+        self.model = selected_model(version)
+        self.scene = RoadSceneModel(prefer_gpu)
+        self.detector = RoadHazardDetector(self.model.path, prefer_gpu=prefer_gpu)
+
+    @cached_property
+    def pavement(self):
+        # Video and dashcam never need this extra classifier.
+        return PavementCheck(self.model.pavement) if self.model.pavement else None
+
+    def analyze(
+        self, frame, calibration: Calibration | None = None, *, zoom=False, render=True, photo=False
+    ):
         if frame is None or frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
             raise ValueError("Expected a decoded BGR image.")
         h, w = frame.shape[:2]
         scene = self.scene.inspect(frame)
+        if photo and self.pavement is not None:
+            scene = self.pavement.inspect(frame, scene)
         if scene is None:
             return Analysis(False, [], frame)
-        detections = self.detector.predict(frame, conf=0.20, classes=[1], horizon_zoom=zoom)
-        holes, seen = [], []
-        for det in detections:
+        confidence = self.model.photo_confidence if photo else self.model.confidence
+        detections = self.detector.predict(frame, conf=confidence, classes=[1], horizon_zoom=zoom)
+        accepted = road_potholes(scene, detections)
+        if isinstance(scene, CloseUp) and not accepted:
+            return Analysis(False, [], frame)
+        holes = []
+        for det in accepted:
             box = det["bbox"]
-            if (
-                det["class_id"] != 1
-                or not scene.on_road(box)
-                or any(nested(box, other) for other in seen)
-            ):
+            if isinstance(scene, CloseUp):
+                holes.append(Pothole(square_box(box, w, h), size_for(box, w, h)))
                 continue
-            seen.append(box)
             if not holes:
                 rows = marked_rows(frame, scene.markings)
             meters = calibration.distance(box[3] - 1, w, h) if calibration else None

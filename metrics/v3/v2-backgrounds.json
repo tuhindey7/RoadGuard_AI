@@ -1,0 +1,9 @@
+{
+  "version": "v2",
+  "dataset": "4f7e2ccb2866ec5041993c9cf2a952bbed69647b115d0f74da7ce8f4bef82f05",
+  "split": "test",
+  "images": 184,
+  "accepted_as_road": 10,
+  "images_with_detections": 1,
+  "detections": 1
+}

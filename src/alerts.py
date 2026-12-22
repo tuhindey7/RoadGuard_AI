@@ -6,7 +6,7 @@ from io import BytesIO
 
 import numpy as np
 
-from .pipeline import ROOT
+from .models import ROOT
 from .roi_severity import LEVELS
 
 RATE = 16000

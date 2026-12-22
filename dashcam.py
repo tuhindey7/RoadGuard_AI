@@ -18,7 +18,8 @@ os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")
 import cv2
 
 from src.alerts import Alerts, announcement, priority, voice_pcm, wav_bytes
-from src.pipeline import ROOT, SAMPLE, Pothole, RoadGuard
+from src.models import ROOT
+from src.pipeline import SAMPLE, Pothole, RoadGuard
 from src.roi_severity import Calibration
 
 MAX_AGE = 1.6

@@ -1,0 +1,12 @@
+-r ../requirements.txt
+# Separate from the application. Install the desired CPU or CUDA wheels for
+# torch and torchvision first (see training/README.md).
+torch==2.12.1
+torchvision==0.27.1
+ultralytics-opencv-headless==8.4.251
+onnx==1.24.0
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+Pillow==13.0.0
+PyYAML==6.0.5

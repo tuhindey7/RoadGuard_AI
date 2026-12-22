@@ -1,0 +1,107 @@
+{
+  "manifest_sha256": "677c38a3f7b1c631b2e53aacd5ff8c6c960be00793d4cb51db2cbbc742145d32",
+  "skipped": {
+    "dashcam_training_view_filter": 964,
+    "near_duplicate": 1005,
+    "unused_source_split": 1003,
+    "variant_cap": 2550
+  },
+  "splits": {
+    "test": {
+      "dashcam": {
+        "boxes": 53,
+        "images": 33,
+        "negatives": 2
+      },
+      "mwpd": {
+        "boxes": 138,
+        "images": 46,
+        "negatives": 0
+      },
+      "rddindia": {
+        "boxes": 343,
+        "images": 157,
+        "negatives": 0
+      },
+      "road-damage": {
+        "boxes": 62,
+        "images": 129,
+        "negatives": 93
+      },
+      "seg": {
+        "boxes": 116,
+        "images": 31,
+        "negatives": 0
+      }
+    },
+    "train": {
+      "dashcam": {
+        "boxes": 820,
+        "images": 402,
+        "negatives": 0
+      },
+      "indian-pothole": {
+        "boxes": 2845,
+        "images": 895,
+        "negatives": 29
+      },
+      "mwpd": {
+        "boxes": 1628,
+        "images": 700,
+        "negatives": 0
+      },
+      "official-India": {
+        "boxes": 0,
+        "images": 495,
+        "negatives": 495
+      },
+      "official-Japan": {
+        "boxes": 2202,
+        "images": 1616,
+        "negatives": 249
+      },
+      "rddindia": {
+        "boxes": 2448,
+        "images": 1191,
+        "negatives": 0
+      },
+      "road-damage": {
+        "boxes": 1001,
+        "images": 1499,
+        "negatives": 885
+      },
+      "seg": {
+        "boxes": 613,
+        "images": 240,
+        "negatives": 0
+      }
+    },
+    "val": {
+      "dashcam": {
+        "boxes": 22,
+        "images": 20,
+        "negatives": 3
+      },
+      "mwpd": {
+        "boxes": 235,
+        "images": 98,
+        "negatives": 0
+      },
+      "rddindia": {
+        "boxes": 333,
+        "images": 155,
+        "negatives": 0
+      },
+      "road-damage": {
+        "boxes": 96,
+        "images": 213,
+        "negatives": 143
+      },
+      "seg": {
+        "boxes": 83,
+        "images": 27,
+        "negatives": 0
+      }
+    }
+  }
+}

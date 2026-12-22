@@ -1,4 +1,6 @@
+import csv
 import subprocess
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -7,7 +9,8 @@ import imageio_ffmpeg
 import numpy as np
 import pytest
 
-from src.pipeline import SAMPLE, Analysis, Pothole
+from src.models import selected_model
+from src.pipeline import SAMPLE, Analysis, Pothole, RoadGuard
 from src.video_processor import NotRoad, process_video
 
 
@@ -60,6 +63,27 @@ def test_refuse_fake_video(tmp_path):
         process_video(fake, None)
 
 
+def test_real_detector_on_repeated_sample_frames(tmp_path):
+    # A stationary fixture checks the actual ONNX-to-warning path, not accuracy on a drive.
+    source = tmp_path / "sample.avi"
+    sample = cv2.imread(str(SAMPLE))
+    h, w = sample.shape[:2]
+    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"MJPG"), 5, (w, h))
+    assert writer.isOpened()
+    for _ in range(3):
+        writer.write(sample)
+    writer.release()
+    engine = RoadGuard(prefer_gpu=False)
+    result = process_video(source, engine, voice=True)
+    assert result.frames == result.with_potholes == 3
+    assert result.warnings == 1
+    assert "pavement" not in vars(engine)  # The photo classifier stays unloaded.
+    rows = list(csv.DictReader(StringIO(result.log)))
+    assert {row["frame"] for row in rows} == {"0", "1", "2"}
+    assert all(not row["lane"] and not row["estimated_m"] for row in rows)
+    assert all(int(r["right"]) - int(r["left"]) == int(r["bottom"]) - int(r["top"]) for r in rows)
+
+
 def test_deployed_entrypoint():
     from streamlit.testing.v1 import AppTest
 
@@ -71,9 +95,22 @@ def test_deployed_entrypoint():
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert any("Photo analysis" in h.value for h in app.subheader)
+    assert app.session_state["report_model"] == selected_model().label
     assert app.session_state["report"]["holes"]
     report = app.session_state["report"]
-    assert list(report["viewer"]["views"]) == ["All", "Hazardous", "Moderate", "Minor", "Original"]
+    # The demo has no annotated count or guaranteed severity mix. The viewer
+    # should expose exactly the levels the selected model predicted.
+    counts = {
+        level: sum(h.severity == level.lower() for h in report["holes"])
+        for level in ("Hazardous", "Moderate", "Minor")
+    }
+    views = report["viewer"]["views"]
+    assert list(views) == ["All", *(k for k, n in counts.items() if n), "Original"]
+    assert len(views["All"]["marks"]) == sum(counts.values()) == len(report["holes"])
+    assert not views["Original"]["marks"]
+    for level, count in counts.items():
+        if count:
+            assert len(views[level]["marks"]) == count
     assert len(app.segmented_control) == 1  # Severity filters never trigger a Python rerun.
     assert "Calibrate" not in str(app.segmented_control[0].options)
     assert "Snapshot" not in str(app.segmented_control[0].options)
@@ -81,6 +118,7 @@ def test_deployed_entrypoint():
     assert "show_level" not in app.session_state
     app.button(key="again").click().run()
     assert "report" not in app.session_state and not app.exception
+    assert "report_model" not in app.session_state
 
 
 def test_open_photo_survives_viewer_upgrade():

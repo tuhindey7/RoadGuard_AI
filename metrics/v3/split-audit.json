@@ -1,0 +1,52 @@
+{
+  "distinct_images": {
+    "test": 396,
+    "val": 513,
+    "train": 7735
+  },
+  "image_label_sha256": {
+    "dataset": {
+      "test": "d27e1da29ab6ee155b3bfab9caa395839fcbd49990f1051d82e76bfabf9479ac",
+      "val": "a833f9b829852f4b1a19664ce85f312758de339b564de88ed340110a73edc841",
+      "train": "3cf2a2fe0d49c0582174f33aff43bae8d37cde2931cd7bd57a888515dc563281"
+    },
+    "refined": {
+      "test": "d27e1da29ab6ee155b3bfab9caa395839fcbd49990f1051d82e76bfabf9479ac",
+      "val": "a833f9b829852f4b1a19664ce85f312758de339b564de88ed340110a73edc841",
+      "train": "9808377256cf0da4c312791e4a3dc4815dd53bf5b6b590a318135c70dc2418ba"
+    }
+  },
+  "groups_in_different_splits": 0,
+  "images_by_source": {
+    "rddindia": 1503,
+    "road-damage": 1841,
+    "dashcam": 455,
+    "mwpd": 1526,
+    "seg": 313,
+    "official-India": 495,
+    "official-Japan": 1616,
+    "indian-pothole": 895
+  },
+  "val": {
+    "views": 513,
+    "min_hamming": 6,
+    "near_train": 0
+  },
+  "test": {
+    "views": 396,
+    "min_hamming": 6,
+    "near_train": 0
+  },
+  "zambia": {
+    "matches": 0,
+    "views": 1124,
+    "min_hamming": 6,
+    "near_train": 0
+  },
+  "weather-eval": {
+    "matches": 0,
+    "views": 335,
+    "min_hamming": 8,
+    "near_train": 0
+  }
+}

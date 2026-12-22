@@ -55,6 +55,7 @@ photo_viewer = st.components.v2.component(
 
 def reset_report():
     st.session_state.pop("report", None)
+    st.session_state.pop("report_model", None)
 
 
 @lru_cache(maxsize=1)
@@ -152,9 +153,9 @@ def step(number, title, hint):
         <div><b>{escape(title)}</b><p>{escape(hint)}</p></div></div>""")
 
 
-def footer():
+def footer(model_label):
     st.html(f"""<div class="rg-footer">
-        <span><b>Research preview</b> &nbsp; Review while parked. Detections can be wrong.
+        <span><b>{escape(model_label)}</b> &nbsp; Research preview. Review while parked. Detections can be wrong.
         Never rely on them for driving decisions.</span>
         <a href="{REPO}" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
         </div>""")

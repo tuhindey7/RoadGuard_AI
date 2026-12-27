@@ -6,7 +6,7 @@ RoadGuard AI checks that a camera can see a road, finds potholes on the visible 
 
 **Version 3** uses a YOLO26n detector trained specifically for potholes. A second model checks pavement in photos, including close-ups where the road layout is hard to see. The default scan uses the full photo. Turn on **Check two zoomed views** to try additional crops. The footer identifies the model used for each scan.
 
-**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Choose **Hazardous** to isolate the largest candidates or **Original** to compare the unmarked photo. Switching views works in the browser without sending the photo again. **Save this view** exports the selection. **Download full photo** and **Download all detections** include all candidates in a PNG or CSV. Open **Dashcam** to play a 50 m example. The road in the sample has no clear lane boundaries, so the labels show size alone.
+**Try it in one click.** Open the demo and select **Try Sample Road Photo**. Choose **Hazardous** to isolate the largest candidates or **Original** to compare the unmarked photo. Switching views works in the browser without sending the photo again. **Download photo** offers a PNG for each available view. **Download all detections** saves the full CSV. Open **Dashcam** to play a 50 m example. The road in the sample has no clear lane boundaries, so the labels show size alone.
 
 ![RoadGuard AI local display showing a recorded road, colour-coded squares and a side panel](docs/dashcam-preview.png)
 

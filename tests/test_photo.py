@@ -50,6 +50,11 @@ def test_full_png_uses_the_existing_report_without_mutating_the_view():
         assert image.size == (width * scale, height * scale)
         assert image.getpixel((100 * scale, 225 * scale)) == (255, 188, 49)
     assert not viewer["views"]["Original"]["marks"]
+    assert marked_png(viewer, holes, "Moderate") == png
+    original = marked_png(viewer, holes, "Original")
+    assert np.array_equal(read_photo(original)[0], frame)
+    with pytest.raises(ValueError, match="Unknown photo view"):
+        marked_png(viewer, holes, "Minor")
 
 
 def test_all_severity_filters_have_their_own_marker():
@@ -67,6 +72,8 @@ def test_all_severity_filters_have_their_own_marker():
     for hole in holes:
         marker, = views[hole.severity.capitalize()]["marks"]
         assert marker["box"] == tuple(coord * data["scale"] for coord in hole.box)
+        selected = marked_png(data, holes, hole.severity.capitalize())
+        assert selected == marked_png(data, [hole], "All")
 
 
 def test_upload_corruption_animation_and_size_limit():

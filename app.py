@@ -1,6 +1,7 @@
 """Hosted file review. Camera streams and credentials stay in the local bridge."""
 
 import logging
+from functools import partial
 from inspect import signature
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -133,16 +134,23 @@ def display_image(report):
             st.html(f"""<div class="rg-speech"><label>Voice alert</label>
             <p>{announcement(top)}</p></div>""")
             st.audio(wav_bytes(voice_pcm(top)), format="audio/wav")
-            st.download_button(
-                "Download full photo",
-                marked_png(report["viewer"], holes),
-                "roadguard-all.png",
-                "image/png",
-                on_click="ignore",
-                icon=":material/image:",
-                width="stretch",
-                help="PNG with every detection, regardless of the selected filter.",
-            )
+        else:
+            st.success("Road recognized. No potholes detected.")
+        with st.popover("Download photo", icon=":material/image:", width="stretch"):
+            st.caption("Choose a PNG to save. The preview stays on your current filter.")
+            # Older local installs expect bytes. Current Streamlit renders only on click.
+            deferred = tuple(map(int, st.__version__.split(".")[:2])) >= (1, 68)
+            for view_name in report["viewer"]["views"]:
+                render = partial(marked_png, report["viewer"], holes, view_name)
+                st.download_button(
+                    "All detections" if view_name == "All" else view_name,
+                    render if deferred else render(),
+                    f"roadguard-{view_name.lower()}.png",
+                    "image/png",
+                    on_click="ignore",
+                    width="stretch",
+                )
+        if holes:
             out, writer = log_header()
             log_frame(writer, 0, 0, holes)
             st.download_button(
@@ -154,8 +162,6 @@ def display_image(report):
                 icon=":material/table_view:",
                 width="stretch",
             )
-        else:
-            st.success("Road recognized. No potholes detected.")
     if holes:
         with st.expander("Pothole details"):
             st.caption(

@@ -11,8 +11,12 @@ from PIL import Image, ImageOps
 from .annotations import INK, PALETTE, annotate, positions, stroke
 
 
-def marked_png(viewer, holes):
-    """Render a complete report from existing detections, without another model run."""
+def marked_png(viewer, holes, view="All"):
+    """Render one view using the report's saved detections and original coordinates."""
+    if view not in viewer["views"]:
+        raise ValueError("Unknown photo view.")
+    if view != "All":
+        holes = [hole for hole in holes if hole.severity == view.lower()]
     raw = b64decode(viewer["source"].split(",", 1)[1], validate=True)
     frame, _ = read_photo(raw)
     rendered = annotate(frame, holes, scale=viewer["scale"], photo=True)

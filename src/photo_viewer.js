@@ -1,10 +1,10 @@
 // No Streamlit state changes or network calls. Keep the photo still and redraw
-// only the transparent marks. Keep one PNG ready for a native download link.
+// only the transparent marks.
 export default function ({parentElement: root, data}) {
   const get = selector => root.querySelector(selector);
   const panel = get('.panel'), dock = get('.dock'), dialog = get('dialog');
   const source = get('img'), overlay = get('canvas'), buttons = get('.filters');
-  const caption = get('output'), download = get('.download'), expand = get('.expand');
+  const caption = get('output'), expand = get('.expand');
   const {width, height, scale, views, ink} = data;
   const w = width * scale, h = height * scale;
   const ratio = Math.min(1, 2048 / Math.max(w, h));
@@ -21,7 +21,6 @@ export default function ({parentElement: root, data}) {
     sprites.set(key, label);
   }
   let current = Object.keys(views)[0], disposed = false;
-  let encoding = false, pending, url;
   function paint(canvas, name) {
     const {marks, line, edge} = views[name];
     if (!marks.length) return;
@@ -52,8 +51,6 @@ export default function ({parentElement: root, data}) {
       : views[name].marks.length + ' of ' + views.All.marks.length + ' shown';
     source.alt = name === 'Original' ? 'Original road photo' :
       'Road photo with ' + views[name].marks.length + ' highlighted potholes';
-    clearExport();
-    pending = setTimeout(prepareExport, 120);
   }
   buttons.replaceChildren();
   buttons.hidden = !views.All;
@@ -70,53 +67,6 @@ export default function ({parentElement: root, data}) {
   get('.size').textContent = width + ' × ' + height;
   function showError() {
     caption.textContent = 'Image unavailable. Try a smaller photo.';
-  }
-  function clearExport() {
-    clearTimeout(pending);
-    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
-    url = null;
-    download.removeAttribute('href');
-    download.setAttribute('aria-disabled', 'true');
-    download.textContent = 'Preparing PNG…';
-  }
-  function prepareExport() {
-    // Keep the download on a user gesture. Never reuse a previous selection's file.
-    if (disposed || encoding || url) return;
-    const choice = current;
-    const out = document.createElement('canvas');
-    out.width = choice === 'Original' ? width : w;
-    out.height = choice === 'Original' ? height : h;
-    const ctx = out.getContext('2d');
-    if (!ctx) { download.textContent = 'PNG unavailable'; return; }
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, out.width, out.height);
-    paint(out, choice);
-    encoding = true;
-    out.toBlob(blob => {
-      out.width = out.height = 0;
-      encoding = false;
-      if (disposed) return;
-      if (current !== choice) { prepareExport(); return; }
-      if (!blob) { download.textContent = 'PNG unavailable'; return; }
-      function ready(href) {
-        if (disposed || choice !== current || url) return;
-        url = href || URL.createObjectURL(blob);
-        download.href = url;
-        download.download = 'roadguard-' + choice.toLowerCase() + '.png';
-        download.removeAttribute('aria-disabled');
-        download.textContent = 'Save this view';
-      }
-      // Embedded browsers can restrict blob links. Inline smaller exports
-      // while avoiding base64 expansion for high-resolution camera photos.
-      if (window.self !== window.top && blob.size < 8 * 1024 * 1024) {
-        const reader = new FileReader();
-        reader.onload = () => ready(reader.result);
-        reader.onerror = () => ready();
-        reader.readAsDataURL(blob);
-      } else {
-        ready();
-      }
-    }, 'image/png');
   }
   expand.onclick = () => {
     if (dialog.open) { dialog.close(); return; }
@@ -139,7 +89,6 @@ export default function ({parentElement: root, data}) {
   }).catch(() => { if (!disposed) showError(); });
   return () => {
     disposed = true;
-    clearExport();
     if (dialog.open) { dialog.close(); dock.append(panel); }
   };
 }

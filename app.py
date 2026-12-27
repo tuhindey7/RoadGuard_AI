@@ -11,7 +11,7 @@ import streamlit as st
 from src import ui
 from src.alerts import announcement, priority, voice_pcm, wav_bytes
 from src.models import selected_model
-from src.photo import photo_data, read_photo
+from src.photo import marked_png, photo_data, read_photo
 from src.pipeline import SAMPLE, Pothole, RoadGuard
 from src.road_scene import NO_ROAD
 from src.video_processor import NotRoad, log_frame, log_header, process_video
@@ -133,6 +133,16 @@ def display_image(report):
             st.html(f"""<div class="rg-speech"><label>Voice alert</label>
             <p>{announcement(top)}</p></div>""")
             st.audio(wav_bytes(voice_pcm(top)), format="audio/wav")
+            st.download_button(
+                "Download full photo",
+                marked_png(report["viewer"], holes),
+                "roadguard-all.png",
+                "image/png",
+                on_click="ignore",
+                icon=":material/image:",
+                width="stretch",
+                help="PNG with every detection, regardless of the selected filter.",
+            )
             out, writer = log_header()
             log_frame(writer, 0, 0, holes)
             st.download_button(

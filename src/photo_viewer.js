@@ -73,7 +73,7 @@ export default function ({parentElement: root, data}) {
   }
   function clearExport() {
     clearTimeout(pending);
-    if (url) URL.revokeObjectURL(url);
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
     url = null;
     download.removeAttribute('href');
     download.setAttribute('aria-disabled', 'true');
@@ -98,11 +98,24 @@ export default function ({parentElement: root, data}) {
       if (disposed) return;
       if (current !== choice) { prepareExport(); return; }
       if (!blob) { download.textContent = 'PNG unavailable'; return; }
-      url = URL.createObjectURL(blob);
-      download.href = url;
-      download.download = 'roadguard-' + choice.toLowerCase() + '.png';
-      download.removeAttribute('aria-disabled');
-      download.textContent = 'Download photo';
+      function ready(href) {
+        if (disposed || choice !== current || url) return;
+        url = href || URL.createObjectURL(blob);
+        download.href = url;
+        download.download = 'roadguard-' + choice.toLowerCase() + '.png';
+        download.removeAttribute('aria-disabled');
+        download.textContent = 'Save this view';
+      }
+      // Embedded browsers can restrict blob links. Inline smaller exports
+      // while avoiding base64 expansion for high-resolution camera photos.
+      if (window.self !== window.top && blob.size < 8 * 1024 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => ready(reader.result);
+        reader.onerror = () => ready();
+        reader.readAsDataURL(blob);
+      } else {
+        ready();
+      }
     }, 'image/png');
   }
   expand.onclick = () => {

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from src.photo import photo_data, read_photo
+from src.photo import marked_png, photo_data, read_photo
 from src.pipeline import SAMPLE, Pothole
 
 
@@ -35,6 +35,21 @@ def test_each_filter_reuses_the_same_source_and_correct_boxes():
             assert mark["sprite"] in data["sprites"]
     assert "inside lane" in data["views"]["Moderate"]["marks"][0]["sprite"]
     assert list(photo_data(raw, mime, width, height, [])["views"]) == ["Original"]
+
+
+def test_full_png_uses_the_existing_report_without_mutating_the_view():
+    raw = SAMPLE.read_bytes()
+    frame, mime = read_photo(raw)
+    height, width = frame.shape[:2]
+    holes = [Pothole((100, 200, 150, 250), "moderate")]
+    viewer = photo_data(raw, mime, width, height, holes)
+    png = marked_png(viewer, holes)
+    scale = viewer["scale"]
+    with Image.open(BytesIO(png)) as image:
+        assert image.format == "PNG"
+        assert image.size == (width * scale, height * scale)
+        assert image.getpixel((100 * scale, 225 * scale)) == (255, 188, 49)
+    assert not viewer["views"]["Original"]["marks"]
 
 
 def test_all_severity_filters_have_their_own_marker():

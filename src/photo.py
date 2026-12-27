@@ -1,6 +1,6 @@
 """Prepare one source image and compact drawing instructions for offline filtering."""
 
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from dataclasses import replace
 from io import BytesIO
 
@@ -8,7 +8,18 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-from .annotations import INK, PALETTE, positions, stroke
+from .annotations import INK, PALETTE, annotate, positions, stroke
+
+
+def marked_png(viewer, holes):
+    """Render a complete report from existing detections, without another model run."""
+    raw = b64decode(viewer["source"].split(",", 1)[1], validate=True)
+    frame, _ = read_photo(raw)
+    rendered = annotate(frame, holes, scale=viewer["scale"], photo=True)
+    ok, encoded = cv2.imencode(".png", rendered, [cv2.IMWRITE_PNG_COMPRESSION, 2])
+    if not ok:
+        raise ValueError("Could not export this photo.")
+    return encoded.tobytes()
 
 
 def read_photo(raw):

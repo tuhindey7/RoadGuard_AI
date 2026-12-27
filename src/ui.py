@@ -47,7 +47,7 @@ def svg_data(svg):
 
 # A versioned component name also refreshes the viewer for an already open report.
 photo_viewer = st.components.v2.component(
-    "roadguard_photo_v3",
+    "roadguard_photo_v3_export",
     html=(HERE / "photo_viewer.html").read_text(encoding="utf-8"),
     css=(HERE / "photo_viewer.css").read_text(encoding="utf-8"),
     js=(HERE / "photo_viewer.js").read_text(encoding="utf-8"),

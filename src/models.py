@@ -37,7 +37,7 @@ MODELS = {
         Model("v2", "YOLO11s", 0.20, 0.20, 0.20, photo_zoom=True),
         Model(
             "v3",
-            "YOLO26n",
+            "YOLO26s",
             0.15,
             0.18,
             0.26,

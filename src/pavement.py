@@ -8,7 +8,7 @@ import numpy as np
 
 from .runtime import create_session
 
-MIN_CLOSEUP_SCORE = 0.35
+MIN_CLOSEUP_SCORE = 0.20
 
 
 def photo_tensor(frame):

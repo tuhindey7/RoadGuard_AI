@@ -58,7 +58,7 @@ class Scene:
     def on_road(self, box):
         x1, y1, x2, y2 = box
         support = self.surface[y1:y2, x1:x2]
-        return bool(support.size and support.mean() >= 0.35)
+        return bool(support.size and support.mean() >= 0.15)
 
 
 def road_surface(prob, margin):

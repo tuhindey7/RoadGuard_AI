@@ -437,7 +437,7 @@
   },
   "v3": {
     "metadata": {
-      "model_sha256": "3a0db2a87f6f4af9aee3808eeea086c6a17d485709f81f22819b3cd6f1c4c74f",
+      "model_sha256": "a5e0919c94eb96a0d816f24818411144dcda43b4af8a9e5a1d4474ae11a986d6",
       "layout": "xywh",
       "size": 672,
       "scene_sha256": "86d6e8b6dfdef195c061e9bcad82d9487bb5ee1ac4a1cf9a3dc4736657a07369",
@@ -445,7 +445,7 @@
       "zoom": false,
       "min_score": 0.005,
       "pavement_sha256": "183c2a61afa05ea3ebbb5631f6eccb586bcde6479c93d5e6f85eaef872d7d2f5",
-      "min_closeup_score": 0.35,
+      "min_closeup_score": 0.2,
       "dataset": "206774fbd489c47d18b6cca38ca897efd5ddf06600fe5240b9eb8380f95248bd"
     },
     "pipeline": {

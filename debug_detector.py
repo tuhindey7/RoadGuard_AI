@@ -26,5 +26,5 @@ if __name__ == "__main__":
     frame = cv2.imread(args.image)
     if frame is None:
         parser.error("Cannot decode this photo.")
-    result = engine.analyze(frame, photo=True, zoom=True)
+    result = engine.analyze(frame, photo=True, zoom=engine.model.photo_zoom)
     print(json.dumps([p.public() for p in result.potholes], indent=2) if result.road else NO_ROAD)

@@ -92,6 +92,7 @@ def test_deployed_entrypoint():
     ).run()
     assert not app.exception and not app.error
     assert app.button[0].label == "Try Sample Road Photo"
+    assert app.toggle[0].value is selected_model().photo_zoom
     app.button[0].click().run()
     assert not app.exception and not app.error
     assert any("Photo analysis" in h.value for h in app.subheader)

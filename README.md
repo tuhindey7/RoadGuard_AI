@@ -4,7 +4,7 @@
 
 RoadGuard AI checks that a camera can see a road, finds potholes on the visible road surface and shows **one square per detected pothole**. The same Python pipeline handles photos, video, a USB webcam or a compatible network dashcam.
 
-**Version 3** uses a YOLO26n detector trained specifically for potholes. A second model checks pavement in photos, including close-ups where the road layout is hard to see. The footer identifies the model used for each scan.
+**Version 3** uses a YOLO26n detector trained specifically for potholes. A second model checks pavement in photos, including close-ups where the road layout is hard to see. The default scan uses the full photo. Turn on **Check two zoomed views** to try additional crops. The footer identifies the model used for each scan.
 
 **Try it in one click.** Open the demo and select **Try Sample Road Photo**. Choose **Hazardous** to isolate the largest candidates or **Original** to compare the unmarked photo. Switching views works in the browser without sending the photo again. Download the selected view or the full CSV. Open **Dashcam** to play a 50 m example. The road in the sample has no clear lane boundaries, so the labels show size alone.
 
@@ -85,6 +85,17 @@ The tests cover real CPU inference on the bundled road sample, local photo filte
 ## Model results
 
 The [v3 detector](models/best_v3.onnx) uses the best checkpoint from 28 epochs on 4,707 training views from five sources. The 672 × 672 export is 9.8 MB, down from 38.0 MB for v2. Photo review also uses an 11.9 MB [pavement classifier](models/pavement.onnx). Video and dashcam skip that classifier.
+
+On the same 396 held-out images with 712 labelled potholes, the default photo scan found **96 more potholes with 95 fewer false detections** than v2. Video uses stricter road checks. On those same images it found 38 more potholes and made 29 more false detections. Each match requires at least 50% intersection over union.
+
+| Mode | Model | Precision | Recall | F1 | Matches | False detections | Misses |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Photo | v2 | 42.5% | 29.1% | 34.5% | 207 | 280 | 505 |
+| Photo | v3 | 62.1% | 42.6% | 50.5% | 303 | 185 | 409 |
+| Single frame | v2 | 52.3% | 26.7% | 35.3% | 190 | 173 | 522 |
+| Single frame | v3 | 53.0% | 32.0% | 39.9% | 228 | 202 | 484 |
+
+These figures measure the complete detection pipeline before square drawing and voice alerts. A missed pothole can still be dangerous. The test does not establish real-world driving safety.
 
 [Read the evaluation and limitations](metrics/v3/README.md) · [Reproduce the training and evaluation](training/README.md)
 

@@ -72,7 +72,7 @@ def main():
     engine = RoadGuard(version=args.version, prefer_gpu=False)
     count = accepted = with_boxes = boxes = 0
     for _, _, frame in backgrounds(args.root, {args.split}):
-        result = engine.analyze(frame, photo=True, zoom=True, render=False)
+        result = engine.analyze(frame, photo=True, zoom=engine.model.photo_zoom, render=False)
         count += 1
         accepted += int(result.road)
         with_boxes += int(bool(result.potholes))

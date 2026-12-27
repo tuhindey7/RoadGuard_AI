@@ -86,7 +86,7 @@ class RoadGuard:
             scene = self.pavement.inspect(frame, scene)
         if scene is None:
             return Analysis(False, [], frame)
-        confidence = self.model.photo_confidence if photo else self.model.confidence
+        confidence = self.model.threshold(photo=photo, zoom=zoom)
         detections = self.detector.predict(frame, conf=confidence, classes=[1], horizon_zoom=zoom)
         accepted = road_potholes(scene, detections)
         if isinstance(scene, CloseUp) and not accepted:

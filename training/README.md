@@ -96,8 +96,10 @@ python -m training.predict "$RG" --model "$RG/candidate.onnx" --split val --outp
 python -m training.score "$RG/val.jsonl" --out "$RG/val.json"
 python -m training.predict "$RG" --model models/best_v2.onnx --split val --output "$RG/v2.jsonl"
 python -m training.score "$RG/v2.jsonl" --threshold 0.20 --out "$RG/v2.json"
-python -m training.predict "$RG" --model "$RG/candidate.onnx" --split val --output "$RG/photo.jsonl" --zoom --pavement "$RG/pavement.onnx"
+python -m training.predict "$RG" --model "$RG/candidate.onnx" --split val --output "$RG/photo.jsonl" --pavement "$RG/pavement.onnx"
 python -m training.score "$RG/photo.jsonl" --out "$RG/photo.json"
+python -m training.predict "$RG" --model "$RG/candidate.onnx" --split val --output "$RG/zoom.jsonl" --zoom --pavement "$RG/pavement.onnx"
+python -m training.score "$RG/zoom.jsonl" --out "$RG/zoom.json"
 ```
 
 Export verifies the graph and compares PyTorch with ONNX Runtime on the bundled road photo. The default export uses dense boxes. `--one-to-one` exports the alternate YOLO26 head. Validation uses the app's actual preprocessing, class filter and NMS. `--zoom` adds both photo crops. The single-pass setting represents video and dashcam detection. Each cache contains detector rectangles and the road filter's decisions, before square display markers are drawn.
@@ -120,7 +122,7 @@ python -m training.backgrounds "$RG" --version v2 --split test --out "$RG/report
 python -m training.backgrounds "$RG" --version v3 --split test --out "$RG/reports/v3-backgrounds.json"
 ```
 
-Use `--case photo`, `--case test`, `--case zambia` or `--case weather` for a single comparison. The [comparison script](compare.py) checks that each pair uses the same frames, annotations and ignore regions. It reports the number of labels matched by both pipelines, by either one alone and by neither. A frame may contain multiple labels.
+Use `--case photo` to compare the original v2 default (two extra crops) with the v3 default (full photo). Use `--case zoom` to enable the two extra crops in both versions. The `test`, `zambia` and `weather` cases evaluate the video pipeline one frame at a time. The [comparison script](compare.py) checks that each pair uses the same frames, annotations and ignore regions. It reports the number of labels matched by both pipelines, by either one alone and by neither. A frame may contain multiple labels.
 
 Each run writes prediction files to `$RG/predictions` and JSON reports to `$RG/reports`. To reuse completed predictions from the **same code revision and data**, pass `--reuse`. The script checks model hashes and split sizes. Regenerate caches if you change decoding, filtering or annotations.
 

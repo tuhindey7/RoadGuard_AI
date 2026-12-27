@@ -14,10 +14,11 @@ from .predict import MIN_SCORE, predict
 from .score import match, read_cache, report_for
 
 # Each case is a split and an app mode. Video is scored per frame, before
-# temporal alerting. Photo uses the default extra crops and photo-only checks.
+# temporal alerting. Photo uses each version's defaults. Zoom forces the two crops.
 CASES = {
     "test": ("test", False),
     "photo": ("test", True),
+    "zoom": ("test", True),
     "zambia": ("zambia", False),
     "weather": ("weather", False),
 }
@@ -48,14 +49,16 @@ def comparison(root, case, *, reuse=False):
     for version in ("v2", "v3"):
         config = MODELS[version]
         pavement = config.pavement if photo else None
-        threshold = config.photo_confidence if photo else config.confidence
-        cache = root / "predictions" / f"{version}-{case}.jsonl"
+        zoom = photo and (config.photo_zoom or case == "zoom")
+        threshold = config.threshold(photo=photo, zoom=zoom)
+        mode = ("photo" if zoom else "photo-standard") if photo else case
+        cache = root / "predictions" / f"{version}-{mode}.jsonl"
         if not (reuse and cache.exists()):
-            predict(root, config.path, split, photo, cache, pavement)
+            predict(root, config.path, split, zoom, cache, pavement)
         meta, rows = read_cache(cache)
         expected = {
             "split": split,
-            "zoom": photo,
+            "zoom": zoom,
             "model_sha256": sha256(config.path.read_bytes()).hexdigest(),
             "scene_sha256": DIGEST,
             "min_score": MIN_SCORE,

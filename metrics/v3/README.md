@@ -12,6 +12,13 @@ The internal test has 396 images with 712 annotated potholes. This includes 95 i
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Single frame](comparison-test.json) | v2 | 52.3% | 26.7% | 35.3% | 190 | 173 | 522 |
 | Single frame | v3 | 53.0% | 32.0% | 39.9% | 228 | 202 | 484 |
+| [Photo with zoom, original default](comparison-zoom.json) | v2 | 42.5% | 29.1% | 34.5% | 207 | 280 | 505 |
+| Photo with zoom | v3 | 56.8% | 38.3% | 45.8% | 273 | 208 | 439 |
+| [Full photo, new default](comparison-photo.json) | v3 | 62.1% | 42.6% | 50.5% | 303 | 185 | 409 |
+
+**Photo review.** Compared with the original v2 default, v3 found 96 more potholes and produced 95 fewer false detections. It matched 139 labels missed by v2 and missed 43 that v2 found. Both missed 366. V3 rejected 36 images as lacking road evidence, compared with 87 for v2. Across the 95 images without pothole labels, eight had false detections with v3 and twelve with v2.
+
+**Non-road photos.** On 184 held-out COCO images without annotated road context, [v3](v3-backgrounds.json) rejected all 184. [v2](v2-backgrounds.json) accepted ten and flagged one pothole. These are proxy negatives. Other non-road photos can still be mistaken for pavement.
 
 **Video and dashcam.** Both pipelines require YOLOP road evidence. They rejected 87 frames, including some close-up photos. Both versions found 164 of the same potholes. Only v3 found another 64, only v2 found 26 and both missed 458. On the 95 negative images, v3 produced detections in eight images and v2 in five. Repeated frames are required for voice alerts, so frame detections do not translate directly into spoken warnings.
 
@@ -30,6 +37,9 @@ The validation split has 513 images with 769 labels. The single-frame threshold 
 | [v3 dense](base27-672-val.json) | 0.15 | 45.3% | 27.3% | 34.1% | 210 | 254 | 559 |
 | [v3 one-to-one](base27-672-oo-val.json) | 0.13 | 44.0% | 25.7% | 32.5% | 198 | 252 | 571 |
 | [v3 photo with zoom](base27-photo-val.json) | 0.26 | 42.9% | 35.9% | 39.1% | 276 | 368 | 493 |
+| [v3 full photo](base27-photo-standard-val.json) | 0.18 | 56.8% | 41.1% | 47.7% | 316 | 240 | 453 |
+
+The full-photo scan found 40 more labels with 128 fewer false detections than the zoomed scan on validation. It also matched 25 of 70 small targets, compared with 19 for zoom. This is why v3 starts with a single full photo and leaves the two extra crops optional. The v2 baseline retains the original zoom setting.
 
 The single-frame road model rejected 114 validation images containing 256 labels. For photos, a [MobileNetV3 classifier](pavement.json) checks the surface. Close-ups need strong evidence in both the whole photo and the region surrounding each detection. A close-up requires a detector score of at least 0.35 and gets no lane or distance estimate. Neither video nor dashcam uses the photo exception.
 

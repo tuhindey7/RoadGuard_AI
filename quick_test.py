@@ -12,7 +12,7 @@ from src.pipeline import SAMPLE, RoadGuard
 def check_sample(version=None):
     engine = RoadGuard(version=version)
     frame, _ = read_photo(SAMPLE.read_bytes())
-    result = engine.analyze(frame, photo=True, zoom=True)
+    result = engine.analyze(frame, photo=True, zoom=engine.model.photo_zoom)
     if not result.road or not result.potholes:
         raise RuntimeError("Expected at least one pothole candidate on the sample road.")
     if any(p.lane is not None or p.meters is not None for p in result.potholes):

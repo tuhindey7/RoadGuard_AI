@@ -16,8 +16,10 @@ def test_model_override(monkeypatch):
     monkeypatch.delenv("ROADGUARD_MODEL", raising=False)
     assert selected_model() == MODELS["v3"]
     assert selected_model().path.name == "best_v3.onnx"
+    assert selected_model().photo_zoom is False
     monkeypatch.setenv("ROADGUARD_MODEL", "v2")
     assert selected_model() == MODELS["v2"]
+    assert selected_model().photo_zoom is True
     assert selected_model("v3") == MODELS["v3"]
     monkeypatch.setenv("ROADGUARD_MODEL", "missing")
     with pytest.raises(ValueError, match="ROADGUARD_MODEL"):

@@ -13,7 +13,14 @@ class Model:
     architecture: str
     confidence: float
     photo_confidence: float
+    zoom_confidence: float
+    photo_zoom: bool
     pavement: Path | None = None
+
+    def threshold(self, *, photo, zoom):
+        if not photo:
+            return self.confidence
+        return self.zoom_confidence if zoom else self.photo_confidence
 
     @property
     def path(self):
@@ -27,8 +34,16 @@ class Model:
 MODELS = {
     model.version: model
     for model in (
-        Model("v2", "YOLO11s", 0.20, 0.20),
-        Model("v3", "YOLO26n", 0.15, 0.26, ROOT / "models/pavement.onnx"),
+        Model("v2", "YOLO11s", 0.20, 0.20, 0.20, photo_zoom=True),
+        Model(
+            "v3",
+            "YOLO26n",
+            0.15,
+            0.18,
+            0.26,
+            photo_zoom=False,
+            pavement=ROOT / "models/pavement.onnx",
+        ),
     )
 }
 

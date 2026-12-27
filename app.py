@@ -219,7 +219,11 @@ def review(mode):
                 width="stretch",
             )
         if photo:
-            zoom = st.toggle("Scan for smaller potholes", True, help="Runs two extra zoomed views.")
+            zoom = st.toggle(
+                "Check two zoomed views",
+                MODEL.photo_zoom,
+                help="Also scan two crops. This takes longer and can add false detections.",
+            )
         else:
             voice = st.toggle("Add spoken warnings", True)
             st.caption(
